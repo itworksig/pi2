@@ -5,6 +5,7 @@ import { ExtensionCardItem, type RunExtensionAction } from "../conversation/exte
 import { ChevronDownIcon, ChevronRightIcon, CloseIcon } from "../../ui/icons";
 import { focusComposerAfter } from "./focus-composer";
 import { splitPinnedCards, visiblePinnedCards, type PinnedCard } from "./pinned-cards-model";
+import { useTranslation } from "../../i18n";
 
 export type { PinnedCard } from "./pinned-cards-model";
 
@@ -70,6 +71,7 @@ export function PinnedCards({
   readonly onDismiss: (pin: PinnedCard) => void;
   readonly onAction: RunExtensionAction;
 }) {
+  const { t } = useTranslation();
   if (pins.length === 0) return null;
   return (
     <div className="pinned-cards" data-testid="pinned-cards">
@@ -87,10 +89,12 @@ export function PinnedCards({
                 {canCollapse ? (
                   <button
                     aria-expanded={!collapsed}
-                    aria-label={`${collapsed ? "Expand" : "Collapse"} ${pin.card.title}`}
+                    aria-label={`${t(
+                      collapsed ? "extensions.card.expand" : "extensions.card.collapse",
+                    )} ${pin.card.title}`}
                     className="pinned-card__control icon-button"
                     data-testid="pinned-card-toggle"
-                    title={collapsed ? "Expand" : "Collapse"}
+                    title={t(collapsed ? "extensions.card.expand" : "extensions.card.collapse")}
                     type="button"
                     onClick={() => onToggle(pin)}
                   >
@@ -98,10 +102,10 @@ export function PinnedCards({
                   </button>
                 ) : null}
                 <button
-                  aria-label={`Hide ${pin.card.title}`}
+                  aria-label={`${t("extensions.card.hide")} ${pin.card.title}`}
                   className="pinned-card__control icon-button"
                   data-testid="pinned-card-dismiss"
-                  title="Hide until it changes"
+                  title={t("extensions.card.hideUntilChanges")}
                   type="button"
                   onClick={(event) => focusComposerAfter(event.currentTarget, () => onDismiss(pin))}
                 >

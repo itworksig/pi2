@@ -8,6 +8,7 @@ import {
 } from "react";
 import type { RuntimeSnapshot } from "@pi-gui/session-driver/runtime-types";
 import type { AppView, DesktopAppState, WorkspaceRecord } from "../../contracts/desktop-state";
+import { SETTINGS_GLOBAL_WORKSPACE_ID } from "../../contracts/desktop-state";
 import { updateSnapshot } from "./desktop-app-state";
 import { getEffectiveModelRuntime } from "../features/settings/model-settings";
 import {
@@ -22,6 +23,7 @@ import {
   settingsNavItems,
 } from "../features/settings/settings-sections";
 import { SettingsSelect } from "../features/settings/settings-controls";
+import { SettingsUpdatesSection } from "../features/settings/settings-updates-section";
 import type { McpSettingsActions } from "../features/settings/settings-mcp-section";
 import { useTranslation } from "../i18n";
 import { SecondarySurface } from "./secondary-surface";
@@ -84,6 +86,9 @@ export function SecondarySurfaces({
     ? snapshot.runtimeByWorkspace[settingsWorkspace.id]
     : undefined;
   const settingsModelRuntime = getEffectiveModelRuntime(snapshot, settingsWorkspace);
+  // Providers are app-global, so they are set up against the global runtime
+  // before any folder is open.
+  const providerSettingsWorkspaceId = settingsWorkspace?.id ?? SETTINGS_GLOBAL_WORKSPACE_ID;
   const skillsRuntime = skillsWorkspace
     ? snapshot.runtimeByWorkspace[skillsWorkspace.id]
     : undefined;
@@ -178,22 +183,16 @@ export function SecondarySurfaces({
   };
 
   const handleLoginProvider = (providerId: string) => {
-    if (!settingsWorkspace) {
-      return;
-    }
     void updateSnapshot(setSnapshot, () =>
-      api.loginProvider(settingsWorkspace.id, providerId),
+      api.loginProvider(providerSettingsWorkspaceId, providerId),
     ).catch((error: unknown) => {
       console.error("[renderer] loginProvider failed", error);
     });
   };
 
   const handleLogoutProvider = (providerId: string) => {
-    if (!settingsWorkspace) {
-      return;
-    }
     void updateSnapshot(setSnapshot, () =>
-      api.logoutProvider(settingsWorkspace.id, providerId),
+      api.logoutProvider(providerSettingsWorkspaceId, providerId),
     ).catch((error: unknown) => {
       console.error("[renderer] logoutProvider failed", error);
     });
@@ -203,21 +202,15 @@ export function SecondarySurfaces({
     providerId: string,
     apiKey: string,
   ): Promise<string | undefined> => {
-    if (!settingsWorkspace) {
-      return t("settings.selectWorkspaceFirst");
-    }
     const state = await updateSnapshot(setSnapshot, () =>
-      api.setProviderApiKey(settingsWorkspace.id, providerId, apiKey),
+      api.setProviderApiKey(providerSettingsWorkspaceId, providerId, apiKey),
     );
     return state.lastError;
   };
 
   const handleRemoveProviderApiKey = async (providerId: string): Promise<string | undefined> => {
-    if (!settingsWorkspace) {
-      return t("settings.selectWorkspaceFirst");
-    }
     const state = await updateSnapshot(setSnapshot, () =>
-      api.logoutProvider(settingsWorkspace.id, providerId),
+      api.logoutProvider(providerSettingsWorkspaceId, providerId),
     );
     return state.lastError;
   };
@@ -225,21 +218,15 @@ export function SecondarySurfaces({
   const handleSaveCustomProvider = async (
     config: CustomProviderConfig,
   ): Promise<string | undefined> => {
-    if (!settingsWorkspace) {
-      return t("settings.selectWorkspaceFirst");
-    }
     const state = await updateSnapshot(setSnapshot, () =>
-      api.setCustomProvider(settingsWorkspace.id, config),
+      api.setCustomProvider(providerSettingsWorkspaceId, config),
     );
     return state.lastError;
   };
 
   const handleDeleteCustomProvider = async (providerId: string): Promise<string | undefined> => {
-    if (!settingsWorkspace) {
-      return t("settings.selectWorkspaceFirst");
-    }
     const state = await updateSnapshot(setSnapshot, () =>
-      api.deleteCustomProvider(settingsWorkspace.id, providerId),
+      api.deleteCustomProvider(providerSettingsWorkspaceId, providerId),
     );
     return state.lastError;
   };
@@ -454,6 +441,7 @@ export function SecondarySurfaces({
               : undefined
           }
           section={settingsSection}
+          updatesSection={<SettingsUpdatesSection api={api} />}
           notificationPreferences={snapshot.notificationPreferences}
           notificationPermissionStatus={notificationPermissionStatus}
           notificationPermissionPending={notificationPermissionPending}

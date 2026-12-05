@@ -20,6 +20,11 @@ const technicalCopy = new Set([
   "/v1",
   "~/.pi/agent/models.json",
   "/bin/zsh",
+  // The product name is written the same in every language.
+  "pi-gui",
+  // Keyboard key names on the palette footer.
+  "Tab",
+  "Esc",
 ]);
 const attributes = new Set([
   "title",
@@ -38,9 +43,12 @@ const sourceRoot = resolve(__dirname, "../../src");
  * it, so a new Settings section is checked without anyone adding it here.
  */
 const translatedSurfaces = [
+  "app",
+  "features/command-palette",
+  "features/extensions",
+  "features/scheduled-tasks",
   "features/settings",
-  "app/secondary-surface.tsx",
-  "app/secondary-surfaces.tsx",
+  "features/threads",
 ];
 
 async function surfaceFiles(): Promise<readonly string[]> {

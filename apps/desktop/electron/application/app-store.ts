@@ -70,6 +70,7 @@ import {
   type WorkspaceSessionTarget,
   isThemeMode,
   isThemePresetId,
+  SETTINGS_GLOBAL_WORKSPACE_ID,
   type CreateScheduledTaskInput,
   type ScheduledTaskRecord,
   type UpdateScheduledTaskInput,
@@ -257,6 +258,8 @@ export class DesktopAppStore {
   private readonly worktreeManager: GitWorktreeManager;
   private readonly worktreeRoot: string;
   private readonly isAppWorktreePath: (path: string) => Promise<boolean>;
+  /** Directory the app-global settings runtime runs in; holds no project state. */
+  private readonly settingsGlobalPath: string;
   private readonly uiStateFilePath: string;
   private readonly scheduledTasksFilePath: string;
   private scheduledTasksWritable = false;
@@ -314,6 +317,7 @@ export class DesktopAppStore {
 
     this.driver = new PiSdkDriver(driverOptions);
     this.worktreeRoot = join(options.userDataDir, "worktrees");
+    this.settingsGlobalPath = options.userDataDir;
     this.isAppWorktreePath = appWorktreeRootMatcher(this.worktreeRoot);
     this.worktreeManager = new GitWorktreeManager({
       catalogStorage: this.catalogStore,
@@ -1017,6 +1021,10 @@ export class DesktopAppStore {
 
   async unarchiveSession(target: WorkspaceSessionTarget): Promise<DesktopAppState> {
     return this.workspaceOwner.unarchiveSession(target);
+  }
+
+  async deleteSession(target: WorkspaceSessionTarget): Promise<DesktopAppState> {
+    return this.workspaceOwner.deleteSession(target);
   }
 
   async markSessionRead(target: WorkspaceSessionTarget): Promise<DesktopAppState> {
@@ -2461,9 +2469,19 @@ export class DesktopAppStore {
       );
       const liveWorkspaceIds = new Set(workspaces.map((w) => w.id));
       for (const wsId of this.runtimeByWorkspace.keys()) {
-        if (!liveWorkspaceIds.has(wsId)) {
+        if (wsId !== SETTINGS_GLOBAL_WORKSPACE_ID && !liveWorkspaceIds.has(wsId)) {
           this.runtimeByWorkspace.delete(wsId);
         }
+      }
+      // Providers can be configured before the first folder is opened. Load the
+      // app-global runtime while there is no workspace, and drop it once a real
+      // workspace runtime takes over.
+      if (workspaces.length === 0) {
+        if (!this.runtimeByWorkspace.has(SETTINGS_GLOBAL_WORKSPACE_ID)) {
+          await this.ensureSettingsGlobalRuntime();
+        }
+      } else {
+        this.runtimeByWorkspace.delete(SETTINGS_GLOBAL_WORKSPACE_ID);
       }
       for (const workspaceId of this.extensionCommandCompatibilityByWorkspace.keys()) {
         if (!liveWorkspaceIds.has(workspaceId)) {
@@ -3632,6 +3650,9 @@ export class DesktopAppStore {
   }
 
   workspaceRefFromState(workspaceId: string): WorkspaceRef | undefined {
+    if (workspaceId === SETTINGS_GLOBAL_WORKSPACE_ID) {
+      return this.settingsGlobalRef();
+    }
     const ws = this.state.workspaces.find((entry) => entry.id === workspaceId);
     if (!ws) {
       return undefined;
@@ -3642,6 +3663,31 @@ export class DesktopAppStore {
       path: ws.path,
       displayName: ws.name,
     };
+  }
+
+  /**
+   * The workspace-agnostic ref provider settings run against before any folder
+   * is open. Provider auth and custom endpoints are app-global, so their files
+   * live in the agent dir; this ref only gives the runtime a directory to run in.
+   */
+  private settingsGlobalRef(): WorkspaceRef {
+    return {
+      workspaceId: SETTINGS_GLOBAL_WORKSPACE_ID,
+      path: this.settingsGlobalPath,
+      displayName: "pi-gui",
+    };
+  }
+
+  /** Best-effort load of the app-global settings runtime; a failure leaves the page empty. */
+  private async ensureSettingsGlobalRuntime(): Promise<void> {
+    try {
+      const snapshot = await this.driver.runtimeSupervisor.getRuntimeSnapshot(
+        this.settingsGlobalRef(),
+      );
+      this.runtimeByWorkspace.set(SETTINGS_GLOBAL_WORKSPACE_ID, snapshot);
+    } catch (error) {
+      console.warn("[pi-gui] failed to load the global settings runtime:", error);
+    }
   }
 
   private resolveModelSettingsWorkspaceId(workspaceId: string): string {

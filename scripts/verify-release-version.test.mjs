@@ -6,7 +6,7 @@ import { verifyReleaseVersions } from "./verify-release-version.mjs";
 const aligned = [
   { file: "package.json", version: "1.2.3-beta.4" },
   { file: "apps/desktop/package.json", version: "1.2.3-beta.4" },
-  { file: "apps/website/package.json", version: "1.2.3-beta.4" },
+  { file: "apps/desktop/package.json", version: "1.2.3-beta.4" },
 ];
 
 test("accepts aligned product versions and an exact release tag", () => {
@@ -18,7 +18,7 @@ test("rejects drift between product package manifests", () => {
     () =>
       verifyReleaseVersions([
         ...aligned.slice(0, 2),
-        { file: "apps/website/package.json", version: "1.2.3-beta.3" },
+        { file: "apps/desktop/package.json", version: "1.2.3-beta.3" },
       ]),
     /Release version drift/,
   );
@@ -36,7 +36,7 @@ test("rejects invalid package versions", () => {
     () =>
       verifyReleaseVersions([
         ...aligned.slice(0, 2),
-        { file: "apps/website/package.json", version: "not-a-version" },
+        { file: "apps/desktop/package.json", version: "not-a-version" },
       ]),
     /invalid release version/,
   );

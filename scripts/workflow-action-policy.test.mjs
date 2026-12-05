@@ -19,7 +19,7 @@ test("the repository workflows match the Node 24 action policy", async () => {
   await assertWorkflowActionPolicy(repoRoot);
 });
 
-test("valid seven-action corpus passes", async () => {
+test("valid action corpus passes", async () => {
   await assertWorkflowActionPolicy(await writeFixture(validWorkflow()));
 });
 
@@ -35,13 +35,6 @@ test("setup-node v5 is not an allowed major", async () => {
     validWorkflow().replace("actions/setup-node@v7", "actions/setup-node@v5"),
   );
   await assert.rejects(() => assertWorkflowActionPolicy(root), /setup-node@v7/);
-});
-
-test("download-artifact must pair with upload-artifact v7 as v8", async () => {
-  const root = await writeFixture(
-    validWorkflow().replace("actions/download-artifact@v8", "actions/download-artifact@v7"),
-  );
-  await assert.rejects(() => assertWorkflowActionPolicy(root), /download-artifact@v8/);
 });
 
 test("unknown remote actions fail closed", async () => {
@@ -111,11 +104,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           path: out
-      - uses: actions/download-artifact@v8
-        with:
-          name: out
       - uses: softprops/action-gh-release@v3
-      - uses: anthropics/claude-code-action@v1
 `);
   await assert.rejects(
     () => assertWorkflowActionPolicy(root),
@@ -139,11 +128,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           path: out
-      - uses: actions/download-artifact@v8
-        with:
-          name: out
       - uses: softprops/action-gh-release@v3
-      - uses: anthropics/claude-code-action@v1
   preflight:
     runs-on: ubuntu-latest
     steps:

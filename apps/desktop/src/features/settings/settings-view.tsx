@@ -32,6 +32,8 @@ interface SettingsViewProps {
   readonly platform: NodeJS.Platform;
   /** Shown beside the page title, such as the workspace a page edits. */
   readonly headerAccessory?: ReactNode;
+  /** Extra General-page content, such as the Updates group. */
+  readonly updatesSection?: ReactNode;
   readonly onSelectSection: (section: SettingsSection) => void;
   readonly notificationPreferences: NotificationPreferences;
   readonly notificationPermissionStatus: DesktopNotificationPermissionStatus;
@@ -70,6 +72,7 @@ export function SettingsView({
   section,
   platform,
   headerAccessory,
+  updatesSection,
   onSelectSection,
   notificationPreferences,
   notificationPermissionStatus,
@@ -153,14 +156,17 @@ export function SettingsView({
           ) : null}
 
           {section === "general" ? (
-            <SettingsGeneralSection
-              runtime={runtime}
-              modelSettingsScopeMode={modelSettingsScopeMode}
-              integratedTerminalShell={integratedTerminalShell}
-              onSetModelSettingsScopeMode={onSetModelSettingsScopeMode}
-              onSetIntegratedTerminalShell={onSetIntegratedTerminalShell}
-              onToggleSkillCommands={onToggleSkillCommands}
-            />
+            <>
+              <SettingsGeneralSection
+                runtime={runtime}
+                modelSettingsScopeMode={modelSettingsScopeMode}
+                integratedTerminalShell={integratedTerminalShell}
+                onSetModelSettingsScopeMode={onSetModelSettingsScopeMode}
+                onSetIntegratedTerminalShell={onSetIntegratedTerminalShell}
+                onToggleSkillCommands={onToggleSkillCommands}
+              />
+              {updatesSection}
+            </>
           ) : null}
 
           {section === "shortcuts" ? <SettingsShortcutsSection platform={platform} /> : null}

@@ -17,6 +17,7 @@ import {
   type CustomProviderProbeResult,
 } from "../../contracts/ipc";
 import type { DesktopAppStore } from "../application/app-store";
+import type { AppUpdater } from "../platform/app-updater";
 import type { NotificationPermissionService } from "../platform/notification-permission";
 import type { EditorService } from "../platform/editors/editor-service";
 import type { TerminalService } from "../platform/terminal-service";
@@ -102,6 +103,7 @@ type ConversationOwner = Pick<
   | "renameSession"
   | "archiveSession"
   | "unarchiveSession"
+  | "deleteSession"
   | "markSessionRead"
   | "setSessionPinned"
   | "createSession"
@@ -178,6 +180,7 @@ export interface DesktopIpcOwners {
   readonly orchestration: OrchestrationOwner;
   readonly scheduledTasks: ScheduledTaskOwner;
   readonly settings: SettingsOwner;
+  readonly updates: AppUpdater;
   readonly composerDraftFlush: Pick<PendingComposerDraftFlusher, "acknowledge" | "flush">;
 }
 
@@ -410,6 +413,10 @@ export function registerDesktopIpc({
   ipcMain.handle(desktopIpc.unarchiveSession, (event, rawTarget: unknown) => {
     const target = expectSessionTarget(rawTarget);
     return run(event, () => owners.conversation.unarchiveSession(target));
+  });
+  ipcMain.handle(desktopIpc.deleteSession, (event, rawTarget: unknown) => {
+    const target = expectSessionTarget(rawTarget);
+    return run(event, () => owners.conversation.deleteSession(target));
   });
   ipcMain.handle(desktopIpc.markSessionRead, (event, rawTarget: unknown) => {
     const target = expectSessionTarget(rawTarget);
@@ -684,6 +691,12 @@ export function registerDesktopIpc({
 
   registerTerminalIpc(windows, capabilities);
 
+  ipcMain.handle(desktopIpc.getUpdateState, () => owners.updates.getState());
+  ipcMain.handle(desktopIpc.checkForUpdates, () => owners.updates.check());
+  ipcMain.handle(desktopIpc.downloadUpdate, () => owners.updates.download());
+  ipcMain.handle(desktopIpc.installUpdate, () => {
+    owners.updates.install();
+  });
   ipcMain.handle(desktopIpc.getNotificationPermissionStatus, (event) => {
     windows.windowForSender(event.sender);
     return capabilities.notificationPermission()?.getCurrentStatus() ?? Promise.resolve("unknown");

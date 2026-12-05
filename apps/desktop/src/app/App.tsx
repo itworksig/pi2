@@ -11,6 +11,7 @@ import {
   scheduledOriginsByMessageId,
 } from "../../contracts/scheduled-tasks";
 import { updateSnapshot, useDesktopAppState } from "./desktop-app-state";
+import { useWorkspaceFolderDrop } from "./use-workspace-folder-drop";
 import { DesktopStartupSurface, toStartupSurfaceState } from "./desktop-recovery";
 import { buildFileWorkbenchContexts } from "./file-workbench-contexts";
 import { canTogglePrimarySidebar } from "./app-shell-utils";
@@ -95,6 +96,7 @@ import { useComposerDraftSync } from "../features/conversation/hooks/use-compose
 import { useSessionComposer } from "../features/conversation/hooks/use-session-composer";
 import { useTranscriptAnnotations } from "../features/conversation/annotations/use-transcript-annotations";
 import { SidebarDrawerBackdrop, useNarrowSidebarDrawer } from "../features/threads/sidebar-drawer";
+import { useTranslation } from "../i18n";
 
 export default function App() {
   const desktop = useDesktopAppState();
@@ -156,6 +158,7 @@ export default function App() {
     );
   }, [snapshot?.enableTransparency]);
 
+  const { t } = useTranslation();
   const activeTheme = useActiveTheme();
   const extensionViewTheme = useMemo<ExtensionViewTheme>(
     () => ({
@@ -756,6 +759,8 @@ export default function App() {
     };
   }, [handlePastedClipboardImage, newThread]);
 
+  useWorkspaceFolderDrop(api, setSnapshot);
+
   useEffect(() => {
     // The composer is keyed by session: focus only after its new node commits.
     // An IPC completion can precede that commit and focus the outgoing node.
@@ -1009,8 +1014,6 @@ export default function App() {
             ),
           )}
           onSetActiveView={setActiveView}
-          onOpenSkills={openSkills}
-          onOpenExtensions={openExtensions}
           onOpenSettings={openSettings}
           onArchiveSession={threadMenu.archive}
           onSelectSession={sidebarDrawer.thenDismiss(handleSelectSession)}
@@ -1054,7 +1057,7 @@ export default function App() {
 
         {snapshot.startupDiagnostics.length > 0 ? (
           <div className="startup-diagnostics" role="status" data-testid="startup-diagnostics">
-            <strong>Some saved workspaces could not be refreshed.</strong>
+            <strong>{t("app.startupDiagnostics.title")}</strong>
             <span>
               {snapshot.startupDiagnostics
                 .map((diagnostic) => {
@@ -1062,7 +1065,9 @@ export default function App() {
                     ?.split(/[\\/]/)
                     .filter(Boolean)
                     .at(-1);
-                  return workspaceName ? `${workspaceName} is unavailable.` : diagnostic.message;
+                  return workspaceName
+                    ? t("app.workspaceUnavailable", { name: workspaceName })
+                    : diagnostic.message;
                 })
                 .join(" ")}
             </span>
@@ -1140,9 +1145,9 @@ export default function App() {
             ) : (
               <section className="canvas canvas--empty">
                 <div className="empty-panel">
-                  <div className="session-header__eyebrow">Workspace</div>
-                  <h1>Open a folder to start</h1>
-                  <p>Add a project folder before creating a new thread.</p>
+                  <div className="session-header__eyebrow">{t("app.workspaceEyebrow")}</div>
+                  <h1>{t("app.openFolderTitle")}</h1>
+                  <p>{t("app.newThreadBody")}</p>
                 </div>
               </section>
             )
@@ -1156,17 +1161,14 @@ export default function App() {
                       role="status"
                       data-testid="schema-skew-notice"
                     >
-                      <span className="schema-skew-notice__text">
-                        This session was written by a newer version of pi — some content may not
-                        display. Update pi-gui (or open it with the pi CLI) to see everything.
-                      </span>
+                      <span className="schema-skew-notice__text">{t("app.schemaSkew")}</span>
                       <button
                         type="button"
                         className="schema-skew-notice__dismiss"
-                        aria-label="Dismiss notice"
+                        aria-label={t("app.schemaSkew.dismissLabel")}
                         onClick={() => dismissSchemaSkewNotice(selectedSessionKey)}
                       >
-                        Dismiss
+                        {t("app.schemaSkew.dismiss")}
                       </button>
                     </div>
                   ) : null}
@@ -1308,9 +1310,9 @@ export default function App() {
           ) : selectedWorkspace ? (
             <section className="canvas canvas--empty">
               <div className="empty-panel">
-                <div className="session-header__eyebrow">Workspace</div>
+                <div className="session-header__eyebrow">{t("app.workspaceEyebrow")}</div>
                 <h1>{selectedWorkspace.name}</h1>
-                <p>Create a thread for this folder, then jump between sessions from the sidebar.</p>
+                <p>{t("app.workspaceThreadsBody")}</p>
                 <div className="empty-panel__actions">
                   <button
                     className="button button--primary"
@@ -1321,7 +1323,7 @@ export default function App() {
                       )
                     }
                   >
-                    New thread
+                    {t("threads.newThread")}
                   </button>
                 </div>
               </div>
@@ -1329,12 +1331,9 @@ export default function App() {
           ) : (
             <section className="canvas canvas--empty">
               <div className="empty-panel">
-                <div className="session-header__eyebrow">Workspace</div>
-                <h1>Open a folder to start</h1>
-                <p>
-                  Add project folders, group sessions under them, and jump between threads from the
-                  sidebar.
-                </p>
+                <div className="session-header__eyebrow">{t("app.workspaceEyebrow")}</div>
+                <h1>{t("app.openFolderTitle")}</h1>
+                <p>{t("app.foldersBody")}</p>
               </div>
             </section>
           )}
@@ -1402,7 +1401,7 @@ export default function App() {
                     />
                   ) : (
                     <p className="workbench__unavailable" role="status">
-                      This file checkout is unavailable.
+                      {t("app.checkoutUnavailable")}
                     </p>
                   ),
                 terminal: () => (

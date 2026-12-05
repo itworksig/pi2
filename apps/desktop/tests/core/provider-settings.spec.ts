@@ -293,3 +293,54 @@ test("providers flags the default model's provider when it is not connected", as
     await harness.close();
   }
 });
+
+test("settings connects a provider before any folder is opened", async () => {
+  test.setTimeout(60_000);
+  const userDataDir = await makeUserDataDir();
+  const agentDir = join(userDataDir, "agent");
+  await seedAgentDir(agentDir, {
+    withOpenAiAuth: false,
+    withDefaultModel: false,
+    enabledModels: ["openai/gpt-5"],
+  });
+
+  // No initialWorkspaces: providers must be configurable without a folder.
+  const harness = await launchDesktop(userDataDir, {
+    agentDir,
+    scrubProviderEnv: true,
+    testMode: "background",
+  });
+
+  try {
+    const window = await harness.firstWindow();
+    await expect(window.getByTestId("empty-state")).toContainText("No folders yet");
+
+    await window.keyboard.press(desktopShortcut(","));
+    await expect(window.getByTestId("settings-surface")).toBeVisible();
+    await window.getByRole("button", { name: "Providers", exact: true }).click();
+    await expect(window.locator(".view-header__title")).toHaveText("Providers");
+
+    // Provider auth is app-global, so the old select-a-workspace gate must be gone.
+    await expect(window.getByText("Select a workspace", { exact: true })).toHaveCount(0);
+
+    await window.getByLabel("Search providers").fill("openai");
+    const availableProviders = window.getByTestId("settings-available-providers");
+    const openAiRow = availableProviders.locator(".settings-row", {
+      has: window.locator(".settings-row__title", { hasText: OPENAI_CATALOG_TITLE }),
+    });
+    await expect(openAiRow).toBeVisible();
+    await openAiRow.getByRole("button", { name: "Set API key" }).click();
+
+    const dialog = window.getByTestId("provider-api-key-dialog");
+    await dialog.getByLabel("OpenAI API key").fill("test-openai-key");
+    await dialog.getByRole("button", { name: "Set API key" }).click();
+    await expect(dialog).toHaveCount(0);
+
+    const connectedProviders = window.locator(".settings-section", {
+      has: window.locator(".settings-section__title", { hasText: "Connected" }),
+    });
+    await expect(connectedProviders).toContainText("OpenAI");
+  } finally {
+    await harness.close();
+  }
+});

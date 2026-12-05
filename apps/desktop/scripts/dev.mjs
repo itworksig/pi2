@@ -1,6 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { run, start } from "./launcher.mjs";
+import { brandDevElectron } from "./brand-dev-electron.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const desktopDir = path.resolve(__dirname, "..");
@@ -11,6 +12,7 @@ const packageFilters = ["@pi-gui/session-driver", "@pi-gui/pi-sdk-driver", "@pi-
 const extensionUiPackage = "@pi-gui/extension-ui";
 
 async function main() {
+  brandDevElectron();
   await run(
     "pnpm",
     [

@@ -7,6 +7,42 @@ export function extensionSourceSummary(extension: RuntimeExtensionRecord): strin
   return `${extensionScopeLabel(extension)} · ${extension.sourceInfo.origin}`;
 }
 
+/** Stable group keys for the skills and extensions lists; the view translates them. */
+export type ResourceGroupKey = "workspace" | "user" | "session" | "piGuiTools" | "piAddons";
+
+export const RESOURCE_GROUP_LABEL_KEYS = {
+  workspace: "extensions.group.workspace",
+  user: "extensions.group.user",
+  session: "extensions.group.session",
+  piGuiTools: "extensions.group.piGuiTools",
+  piAddons: "extensions.group.piAddons",
+} as const;
+
+export const RESOURCE_GROUP_ORDER: readonly ResourceGroupKey[] = [
+  "workspace",
+  "user",
+  "session",
+  "piGuiTools",
+  "piAddons",
+];
+
+export function sourceScopeGroupKey(scope: RuntimeSourceScope): ResourceGroupKey {
+  switch (scope) {
+    case "project":
+      return "workspace";
+    case "user":
+      return "user";
+    case "temporary":
+      return "session";
+  }
+}
+
+export function extensionGroupKey(extension: RuntimeExtensionRecord): ResourceGroupKey {
+  if (isPiGuiBuiltinExtension(extension)) return "piGuiTools";
+  if (isPiAddonExtension(extension)) return "piAddons";
+  return sourceScopeGroupKey(extension.sourceInfo.scope);
+}
+
 export const PI_GUI_TOOLS_LABEL = "pi-gui tools";
 export const PI_ADDONS_LABEL = "Built into pi";
 

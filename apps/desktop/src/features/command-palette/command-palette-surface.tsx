@@ -6,6 +6,7 @@ import { formatRelativeTime } from "../../lib/string-utils";
 import { ChatIcon, FileIcon, FolderIcon, ModelIcon } from "../../ui/icons";
 import type { ComposerModelOption } from "../conversation/composer-commands";
 import type { ThreadListEntry } from "../threads/thread-groups";
+import { useTranslation } from "../../i18n";
 import { CommandPalette, type PaletteSection } from "./command-palette";
 import { rankPaths } from "./fuzzy-match";
 import type { PaletteAction, PaletteMode } from "./palette-actions";
@@ -13,7 +14,7 @@ import {
   buildCommandSections,
   buildFileSections,
   buildListSection,
-  COMMAND_FILTERS,
+  commandFilters,
   FILE_RESULT_LIMIT,
   splitPath,
   type CommandFilter,
@@ -73,6 +74,7 @@ export function CommandPaletteSurface({
   onOpenFile,
   onSelectModel,
 }: CommandPaletteSurfaceProps) {
+  const { t, locale } = useTranslation();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<CommandFilter>("all");
   const [listing, setListing] = useState<FileListing>({ status: "loading" });
@@ -118,7 +120,11 @@ export function CommandPaletteSurface({
         .filter(Boolean)
         .join(" · "),
       icon: <ChatIcon />,
-      hint: isCurrent ? "Current" : thread.session.status === "running" ? "Running" : undefined,
+      hint: isCurrent
+        ? t("commandPalette.hint.current")
+        : thread.session.status === "running"
+          ? t("commandPalette.hint.running")
+          : undefined,
       run: () => {
         onClose();
         onOpenThread(target);
@@ -153,46 +159,53 @@ export function CommandPaletteSurface({
   let sections: readonly PaletteSection[];
   let emptyText: string;
   if (mode === "files") {
-    label = "Go to file";
-    placeholder = fileScope ? `Search files in ${fileScope.label}` : "Search files";
+    label = t("commandPalette.goToFile");
+    placeholder = fileScope
+      ? t("commandPalette.searchFilesIn", { scope: fileScope.label })
+      : t("commandPalette.searchFiles");
     sections =
       fileScope && files
-        ? buildFileSections({
-            query: fileQuery,
-            ranked: rankedFiles,
-            openTabs: fileScope.openTabs,
-            toCandidate: (path) => {
-              const { name, directory } = splitPath(path);
-              return {
-                id: `file:${path}`,
-                title: name,
-                detail: directory || undefined,
-                icon: <FileIcon />,
-                run: () => {
-                  onClose();
-                  onOpenFile(path);
-                },
-              };
+        ? buildFileSections(
+            {
+              query: fileQuery,
+              ranked: rankedFiles,
+              openTabs: fileScope.openTabs,
+              toCandidate: (path) => {
+                const { name, directory } = splitPath(path);
+                return {
+                  id: `file:${path}`,
+                  title: name,
+                  detail: directory || undefined,
+                  icon: <FileIcon />,
+                  run: () => {
+                    onClose();
+                    onOpenFile(path);
+                  },
+                };
+              },
             },
-          })
+            t,
+          )
         : [];
     emptyText = !fileScope
-      ? "Open a thread to search its files."
+      ? t("commandPalette.openThreadToSearchFiles")
       : listing.status === "loading"
-        ? "Loading files…"
+        ? t("commandPalette.loadingFiles")
         : listing.status === "error"
-          ? "Couldn't load files."
+          ? t("commandPalette.loadFilesFailed")
           : query !== fileQuery
-            ? "Searching…"
+            ? t("commandPalette.searching")
             : query.trim()
-              ? "No matching files."
-              : `Type to search ${(files?.length ?? 0).toLocaleString()} files.`;
+              ? t("commandPalette.noMatchingFiles")
+              : t("commandPalette.typeToSearchFiles", {
+                  count: (files?.length ?? 0).toLocaleString(locale),
+                });
   } else if (mode === "models") {
-    label = "Switch model";
-    placeholder = "Switch model";
+    label = t("commandPalette.switchModel");
+    placeholder = t("commandPalette.switchModel");
     sections = buildListSection({
       id: "models",
-      label: "Models",
+      label: t("commandPalette.section.models"),
       query,
       candidates: (modelScope?.options ?? []).map((option) => ({
         id: `model:${option.providerId}/${option.modelId}`,
@@ -201,7 +214,7 @@ export function CommandPaletteSurface({
         hint:
           option.providerId === modelScope?.currentProvider &&
           option.modelId === modelScope.currentModelId
-            ? "Current"
+            ? t("commandPalette.hint.current")
             : undefined,
         run: () => {
           onClose();
@@ -209,25 +222,30 @@ export function CommandPaletteSurface({
         },
       })),
     });
-    emptyText = modelScope?.options.length ? "No matching models." : "No models available.";
+    emptyText = modelScope?.options.length
+      ? t("commandPalette.noMatchingModels")
+      : t("commandPalette.noModelsAvailable");
   } else {
-    label = "Command palette";
-    placeholder = "Search chats, workspaces and actions";
-    sections = buildCommandSections({
-      query,
-      filter,
-      chats: chatCandidates,
-      workspaces: workspaceCandidates,
-      actions: actionCandidates,
-    });
-    emptyText = query.trim() ? "No matches." : "Nothing here yet.";
+    label = t("commandPalette.title");
+    placeholder = t("commandPalette.searchPlaceholder");
+    sections = buildCommandSections(
+      {
+        query,
+        filter,
+        chats: chatCandidates,
+        workspaces: workspaceCandidates,
+        actions: actionCandidates,
+      },
+      t,
+    );
+    emptyText = query.trim() ? t("commandPalette.noMatches") : t("commandPalette.nothingHere");
   }
 
   return (
     <CommandPalette
       activeFilter={mode === "commands" ? filter : undefined}
       emptyText={emptyText}
-      filters={mode === "commands" ? COMMAND_FILTERS : undefined}
+      filters={mode === "commands" ? commandFilters(t) : undefined}
       label={label}
       placeholder={placeholder}
       query={query}

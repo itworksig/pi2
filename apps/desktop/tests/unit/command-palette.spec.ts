@@ -15,6 +15,9 @@ import {
   buildFileSections,
   type PaletteCandidate,
 } from "../../src/features/command-palette/palette-sections";
+import { translatorFor } from "../../src/i18n/translate";
+
+const t = translatorFor("en");
 
 function candidate(id: string, title: string): PaletteCandidate {
   return { id, title, icon: null, run: () => undefined };
@@ -89,13 +92,15 @@ test("command palette shows recents and actions until a query", () => {
   const actions = [candidate("action:settings", "Settings"), candidate("action:new", "New thread")];
 
   expect(
-    titles(buildCommandSections({ query: "", filter: "all", chats, workspaces, actions })),
+    titles(buildCommandSections({ query: "", filter: "all", chats, workspaces, actions }, t)),
   ).toEqual([
     ["Recents", ["One", "Two", "Three", "Four", "Five"]],
     ["Actions", ["Settings", "New thread"]],
   ]);
   expect(
-    titles(buildCommandSections({ query: "", filter: "workspaces", chats, workspaces, actions })),
+    titles(
+      buildCommandSections({ query: "", filter: "workspaces", chats, workspaces, actions }, t),
+    ),
   ).toEqual([["Workspaces", ["pi-gui"]]]);
 });
 
@@ -103,18 +108,21 @@ test("a query puts the strongest kind first and drops empty kinds", () => {
   const chats = [candidate("chat:a", "Renew the thread pool")];
   const workspaces = [candidate("workspace:pi", "pi-gui")];
   const actions = [candidate("action:new", "New thread")];
-  const sections = buildCommandSections({
-    query: "new thread",
-    filter: "all",
-    chats,
-    workspaces,
-    actions,
-  });
+  const sections = buildCommandSections(
+    {
+      query: "new thread",
+      filter: "all",
+      chats,
+      workspaces,
+      actions,
+    },
+    t,
+  );
   expect(sections.map((section) => section.label)).toEqual(["Actions", "Chats"]);
   expect(sections[0]?.items[0]?.titleMatches).toEqual([0, 1, 2, 4, 5, 6, 7, 8, 9]);
 
   expect(
-    buildCommandSections({ query: "new", filter: "workspaces", chats, workspaces, actions }),
+    buildCommandSections({ query: "new", filter: "workspaces", chats, workspaces, actions }, t),
   ).toEqual([]);
 });
 
@@ -122,17 +130,20 @@ test("file palette lists open tabs until a query, then splits name and directory
   const toCandidate = (path: string) => candidate(`file:${path}`, path.split("/").at(-1) ?? path);
   const openTabs = ["README.md", "src/app/App.tsx"];
   expect(
-    buildFileSections({ query: "", ranked: [], openTabs, toCandidate })[0]?.items.map(
+    buildFileSections({ query: "", ranked: [], openTabs, toCandidate }, t)[0]?.items.map(
       (item) => item.id,
     ),
   ).toEqual(["file:src/app/App.tsx", "file:README.md"]);
 
-  const [section] = buildFileSections({
-    query: "srcapp",
-    ranked: rankPaths(["src/app/App.tsx"], "srcapp", 10),
-    openTabs,
-    toCandidate,
-  });
+  const [section] = buildFileSections(
+    {
+      query: "srcapp",
+      ranked: rankPaths(["src/app/App.tsx"], "srcapp", 10),
+      openTabs,
+      toCandidate,
+    },
+    t,
+  );
   const [item] = section?.items ?? [];
   expect(item?.detailMatches).toEqual([0, 1, 2, 4, 5, 6]);
   expect(item?.titleMatches).toEqual([]);

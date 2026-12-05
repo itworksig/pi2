@@ -26,6 +26,13 @@ export type {
 } from "./scheduled-tasks";
 
 export type AppView = "threads" | "new-thread" | "scheduled" | "skills" | "extensions" | "settings";
+
+/**
+ * Synthetic workspace id behind the app-global provider settings: sign-in, API
+ * keys and custom endpoints before any folder is open. It never appears in the
+ * workspace list; it only backs a runtime for the Providers settings page.
+ */
+export const SETTINGS_GLOBAL_WORKSPACE_ID = "__pi-gui-settings__";
 export type WorkspaceKind = "primary" | "worktree";
 export type WorktreeStatus = "ready" | "missing" | "error";
 export type NewThreadEnvironment = "local" | "worktree";

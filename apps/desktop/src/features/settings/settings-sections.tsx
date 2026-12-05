@@ -73,7 +73,9 @@ export const SETTINGS_SECTIONS = [
     icon: <PlugIcon />,
     keywords: ["login", "logout", "oauth", "api key", "auth", "custom endpoint"],
     descriptionKey: "settings.section.providers.description",
-    needsWorkspace: true,
+    // Provider auth and custom endpoints are app-global, so they can be set up
+    // before any folder is opened.
+    needsWorkspace: false,
   },
   {
     id: "models",

@@ -1,5 +1,6 @@
 import { Component, Fragment, type ReactNode } from "react";
 import type { DesktopAppView, StateHydrationFailure } from "./desktop-app-state";
+import { useTranslation } from "../i18n";
 
 export type DesktopStartupSurfaceState =
   | { readonly kind: "loading" }
@@ -67,6 +68,7 @@ export function DesktopStartupSurface({ state, onRetry, onRelaunch }: DesktopSta
   const copy = startupSurfaceCopy(state);
   const retrying = state.kind === "failed" ? state.retrying : false;
   const showActions = copy.status !== "loading";
+  const { t } = useTranslation();
   const showRelaunch =
     Boolean(onRelaunch) &&
     (state.kind === "crashed" ||
@@ -93,7 +95,7 @@ export function DesktopStartupSurface({ state, onRetry, onRelaunch }: DesktopSta
               disabled={retrying}
               onClick={onRetry}
             >
-              {retrying ? "Retrying…" : "Retry"}
+              {t(retrying ? "app.retrying" : "app.retry")}
             </button>
             {showRelaunch ? (
               <button
@@ -102,7 +104,7 @@ export function DesktopStartupSurface({ state, onRetry, onRelaunch }: DesktopSta
                 type="button"
                 onClick={onRelaunch}
               >
-                Relaunch pi-gui
+                {t("app.relaunch")}
               </button>
             ) : null}
           </div>

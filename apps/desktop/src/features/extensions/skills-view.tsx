@@ -3,11 +3,14 @@ import type { WorkspaceRecord } from "../../../contracts/desktop-state";
 import { titleCase } from "../../lib/string-utils";
 import { SkillIcon } from "../../ui/icons";
 import { SettingsGroup, SettingsRow } from "../settings/settings-utils";
-import { sourceScopeGroupLabel } from "./extension-display";
+import {
+  RESOURCE_GROUP_LABEL_KEYS,
+  RESOURCE_GROUP_ORDER,
+  sourceScopeGroupKey,
+} from "./extension-display";
 import { displayPath, ResourceDetail } from "./resource-detail";
 import { ResourceEmptyState, ResourceList, type ResourceListGroup } from "./resource-list";
-
-const GROUP_ORDER = ["Workspace", "User", "This session"];
+import { useTranslation, type Translate } from "../../i18n";
 
 interface SkillsTabProps {
   readonly workspace: WorkspaceRecord;
@@ -31,21 +34,18 @@ export function SkillsTab({
   onOpenSkillFolder,
   onTrySkill,
 }: SkillsTabProps) {
+  const { t } = useTranslation();
   // The list stays mounted under an open detail so expanded groups, scroll and focus survive.
   const list =
     skills.length === 0 ? (
       <ResourceEmptyState
-        title={searching ? "No skills match" : "No skills yet"}
-        body={
-          searching
-            ? "Try another name, description or slash command."
-            : "Skills are discovered in this workspace and your user skill folders. Create one, or refresh after adding one."
-        }
+        title={t(searching ? "skills.empty.noMatch" : "skills.empty.none")}
+        body={t(searching ? "skills.empty.tryAnother" : "skills.empty.discovery")}
       />
     ) : (
       <ResourceList
         expanded={searching}
-        groups={groupSkills(skills, onToggleSkill)}
+        groups={groupSkills(skills, onToggleSkill, t)}
         icon={<SkillIcon />}
         testId="skills-list"
         onOpen={onSelect}
@@ -63,18 +63,18 @@ export function SkillsTab({
                 type="button"
                 onClick={() => onOpenSkillFolder(selected.filePath)}
               >
-                Open folder
+                {t("skills.openFolder")}
               </button>
               <button
                 className="button button--primary"
                 type="button"
                 onClick={() => onTrySkill(selected)}
               >
-                Try
+                {t("skills.try")}
               </button>
             </>
           }
-          backLabel="All skills"
+          backLabel={t("skills.all")}
           enabled={selected.enabled}
           icon={<SkillIcon />}
           subtitle={selected.slashCommand}
@@ -85,24 +85,31 @@ export function SkillsTab({
           <p className="resource-detail__description">{selected.description}</p>
           <SettingsGroup>
             <SettingsRow
-              title="Slash command"
-              description="Type it in the composer to run the skill."
+              title={t("skills.slashCommand.title")}
+              description={t("skills.slashCommand.description")}
             >
               <code className="resource-detail__code">{selected.slashCommand}</code>
             </SettingsRow>
             <SettingsRow
-              title="Model invocation"
-              description={
+              title={t("skills.modelInvocation.title")}
+              description={t(
                 selected.disableModelInvocation
-                  ? "Only runs when you type its slash command."
-                  : "pi can also choose this skill on its own when it fits the task."
-              }
+                  ? "skills.modelInvocation.manual"
+                  : "skills.modelInvocation.auto",
+              )}
             >
               <span className="settings-row__value">
-                {selected.disableModelInvocation ? "Slash command only" : "Automatic"}
+                {t(
+                  selected.disableModelInvocation
+                    ? "skills.modelInvocation.valueManual"
+                    : "skills.modelInvocation.valueAuto",
+                )}
               </span>
             </SettingsRow>
-            <SettingsRow title="Location" description={sourceScopeGroupLabel(selected.scope)}>
+            <SettingsRow
+              title={t("skills.location")}
+              description={t(RESOURCE_GROUP_LABEL_KEYS[sourceScopeGroupKey(selected.scope)])}
+            >
               <code className="resource-detail__code" title={selected.filePath}>
                 {displayPath(selected.filePath, workspace.path)}
               </code>
@@ -118,11 +125,12 @@ export function SkillsTab({
 function groupSkills(
   skills: readonly RuntimeSkillRecord[],
   onToggleSkill: (filePath: string, enabled: boolean) => void,
+  t: Translate,
 ): readonly ResourceListGroup[] {
-  return GROUP_ORDER.map((label) => ({
-    label,
+  return RESOURCE_GROUP_ORDER.map((key) => ({
+    label: t(RESOURCE_GROUP_LABEL_KEYS[key]),
     items: skills
-      .filter((skill) => sourceScopeGroupLabel(skill.scope) === label)
+      .filter((skill) => sourceScopeGroupKey(skill.scope) === key)
       .map((skill) => ({
         id: skill.filePath,
         title: titleCase(skill.name),

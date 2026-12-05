@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { SessionRecord } from "../../../contracts/desktop-state";
 import { formatShortcut } from "../../../contracts/ipc";
+import type { Translate } from "../../i18n";
 import {
   ArchiveIcon,
   CheckIcon,
@@ -9,6 +10,7 @@ import {
   PencilIcon,
   PinIcon,
   RestoreIcon,
+  TrashIcon,
 } from "../../ui/icons";
 
 /**
@@ -23,13 +25,16 @@ export type ThreadActionId =
   | "restore-thread"
   | "mark-read"
   | "scheduled-task"
-  | "copy-session-id";
+  | "copy-session-id"
+  | "delete-thread";
 
 export interface ThreadAction {
   readonly id: ThreadActionId;
   readonly title: string;
   readonly icon: ReactNode;
   readonly hint?: string;
+  /** Destructive actions render with the danger treatment in menus. */
+  readonly danger?: boolean;
   readonly run: () => void;
 }
 
@@ -41,6 +46,8 @@ export interface ThreadActionSubject {
 
 export interface ThreadActionHandlers {
   readonly platform: NodeJS.Platform;
+  /** Translator for the menu copy, so every thread surface reads one language. */
+  readonly t: Translate;
   readonly hasScheduledTask: (subject: ThreadActionSubject) => boolean;
   readonly startRename: (subject: ThreadActionSubject) => void;
   readonly setPinned: (subject: ThreadActionSubject, pinned: boolean) => void;
@@ -49,6 +56,7 @@ export interface ThreadActionHandlers {
   readonly markRead: (subject: ThreadActionSubject) => void;
   readonly openScheduledTask: (subject: ThreadActionSubject) => void;
   readonly copySessionId: (subject: ThreadActionSubject) => void;
+  readonly deleteThread: (subject: ThreadActionSubject) => void;
 }
 
 export function renameThreadShortcut(platform: NodeJS.Platform): string {
@@ -64,12 +72,13 @@ export function buildThreadActions(
   handlers: ThreadActionHandlers,
 ): readonly ThreadAction[] {
   const { session } = subject;
+  const { t } = handlers;
   const archived = Boolean(session.archivedAt);
   const pinned = Boolean(session.pinnedAt);
   const actions: ThreadAction[] = [
     {
       id: "rename-thread",
-      title: "Rename thread",
+      title: t("threads.action.rename"),
       icon: <PencilIcon />,
       hint: renameThreadShortcut(handlers.platform),
       run: () => handlers.startRename(subject),
@@ -78,7 +87,7 @@ export function buildThreadActions(
   if (archived) {
     actions.push({
       id: "restore-thread",
-      title: "Restore thread",
+      title: t("threads.action.restore"),
       icon: <RestoreIcon />,
       run: () => handlers.restore(subject),
     });
@@ -86,13 +95,13 @@ export function buildThreadActions(
     actions.push(
       {
         id: "pin-thread",
-        title: pinned ? "Unpin thread" : "Pin thread",
+        title: pinned ? t("threads.action.unpin") : t("threads.action.pin"),
         icon: <PinIcon filled={pinned} />,
         run: () => handlers.setPinned(subject, !pinned),
       },
       {
         id: "archive-thread",
-        title: "Archive thread",
+        title: t("threads.action.archive"),
         icon: <ArchiveIcon />,
         hint: archiveThreadShortcut(handlers.platform),
         run: () => handlers.archive(subject),
@@ -102,7 +111,7 @@ export function buildThreadActions(
   if (session.hasUnseenUpdate) {
     actions.push({
       id: "mark-read",
-      title: "Mark as read",
+      title: t("threads.action.markRead"),
       icon: <CheckIcon />,
       run: () => handlers.markRead(subject),
     });
@@ -110,15 +119,24 @@ export function buildThreadActions(
   actions.push(
     {
       id: "scheduled-task",
-      title: handlers.hasScheduledTask(subject) ? "Edit scheduled task…" : "Add scheduled task…",
+      title: handlers.hasScheduledTask(subject)
+        ? t("threads.action.scheduledTaskEdit")
+        : t("threads.action.scheduledTaskAdd"),
       icon: <ClockIcon />,
       run: () => handlers.openScheduledTask(subject),
     },
     {
       id: "copy-session-id",
-      title: "Copy session ID",
+      title: t("threads.action.copySessionId"),
       icon: <CopyIcon />,
       run: () => handlers.copySessionId(subject),
+    },
+    {
+      id: "delete-thread",
+      title: t("threads.action.delete"),
+      icon: <TrashIcon />,
+      danger: true,
+      run: () => handlers.deleteThread(subject),
     },
   );
   return actions;
@@ -135,7 +153,7 @@ export function ThreadActionsMenu({ actions, className }: ThreadActionsMenuProps
       {actions.map((action) => (
         <button
           key={action.id}
-          className="workspace-menu__item"
+          className={`workspace-menu__item${action.danger ? " workspace-menu__item--danger" : ""}`}
           data-thread-action={action.id}
           type="button"
           onClick={(event) => {

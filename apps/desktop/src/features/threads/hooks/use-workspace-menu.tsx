@@ -13,6 +13,7 @@ import type {
   WorktreeRecord,
 } from "../../../../contracts/desktop-state";
 import type { PiDesktopApi } from "../../../../contracts/ipc";
+import { useTranslation } from "../../../i18n";
 
 interface UseWorkspaceMenuParams {
   readonly api: PiDesktopApi | undefined;
@@ -102,6 +103,8 @@ export function useWorkspaceMenu(params: UseWorkspaceMenuParams): WorkspaceMenuS
     };
   }, []);
 
+  const { t } = useTranslation();
+
   const openWorkspaceMenu = (workspaceId: string) => {
     setWorkspaceMenuId((current) => (current === workspaceId ? null : workspaceId));
   };
@@ -141,9 +144,7 @@ export function useWorkspaceMenu(params: UseWorkspaceMenuParams): WorkspaceMenuS
   };
 
   const removeWorkspace = (workspace: WorkspaceRecord) => {
-    const confirmed = window.confirm(
-      `Remove ${workspace.name} from pi-gui? This will not delete any files.`,
-    );
+    const confirmed = window.confirm(t("threads.workspaceRemoveConfirm", { name: workspace.name }));
     setWorkspaceMenuId(null);
     setWorkspaceRenameId(null);
     if (!confirmed || !api) {
@@ -173,9 +174,7 @@ export function useWorkspaceMenu(params: UseWorkspaceMenuParams): WorkspaceMenuS
   };
 
   const removeWorktree = (workspaceId: string, worktree: WorktreeRecord) => {
-    const confirmed = window.confirm(
-      `Remove worktree ${worktree.name}? This removes the git worktree from disk.`,
-    );
+    const confirmed = window.confirm(t("threads.worktreeRemoveConfirm", { name: worktree.name }));
     if (!confirmed || !api) {
       return;
     }

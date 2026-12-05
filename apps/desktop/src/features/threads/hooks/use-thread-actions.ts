@@ -13,6 +13,7 @@ import {
   type ScheduledTaskRecord,
 } from "../../../../contracts/scheduled-tasks";
 import type { ScheduledEditorState } from "../../scheduled-tasks/scheduled-task-editor";
+import { useTranslation } from "../../../i18n";
 import {
   buildThreadActions,
   type ThreadAction,
@@ -69,6 +70,7 @@ export function useThreadActions({
   openScheduledEditor,
   flushComposerDraft,
 }: UseThreadActionsParams): ThreadMenuState {
+  const { t } = useTranslation();
   const [openMenu, setOpenMenu] = useState<OpenThreadMenu | null>(null);
   const [renameSessionId, setRenameSessionId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
@@ -117,10 +119,19 @@ export function useThreadActions({
     mutate((desktopApi) => desktopApi.unarchiveSession(target));
   const setPinned = (target: WorkspaceSessionTarget, pinned: boolean) =>
     mutate((desktopApi) => desktopApi.setSessionPinned(target, pinned));
+  // Deleting removes the transcript from disk, so the person confirms first and the
+  // open thread's draft is flushed before it can be deselected.
+  const remove = (subject: ThreadActionSubject) => {
+    const confirmed = window.confirm(t("threads.delete.confirm", { title: subject.session.title }));
+    if (!confirmed) return;
+    flushComposerDraft();
+    mutate((desktopApi) => desktopApi.deleteSession(targetFor(subject)));
+  };
 
   const platform = api?.platform ?? "linux";
   const handlers: ThreadActionHandlers = {
     platform,
+    t,
     hasScheduledTask: (subject) =>
       Boolean(nonCompletedBindingForSession(scheduledTasks, subject.session.id)),
     startRename: (subject) => {
@@ -155,6 +166,7 @@ export function useThreadActions({
         console.error("[renderer] navigator.clipboard.writeText failed", error);
       });
     },
+    deleteThread: (subject) => remove(subject),
   };
 
   return {

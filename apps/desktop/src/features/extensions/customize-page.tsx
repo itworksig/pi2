@@ -12,6 +12,7 @@ import { RefreshIcon, SearchIcon } from "../../ui/icons";
 import { extensionScopeLabel } from "./extension-display";
 import { ExtensionsTab } from "./extensions-view";
 import { SkillsTab } from "./skills-view";
+import { useTranslation } from "../../i18n";
 
 export type CustomizeTab = "skills" | "extensions";
 
@@ -51,6 +52,8 @@ export function CustomizePage({
   onToggleExtension,
   onOpenExtensionFolder,
 }: CustomizePageProps) {
+  const { t } = useTranslation();
+  const tabLabel = t(tab === "skills" ? "customize.tab.skills" : "customize.tab.extensions");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | undefined>();
   // The palette and the workspace picker change what is listed without going through the tabs,
@@ -102,18 +105,19 @@ export function CustomizePage({
       <div className="conversation settings-view">
         <header className="view-header">
           <div>
-            <h1 className="view-header__title">Skills and extensions</h1>
+            <h1 className="view-header__title">{t("customize.title")}</h1>
             <p className="view-header__body">
-              Reusable workflows and runtime add-ons pi loads for{" "}
-              {workspace?.name ?? "this workspace"}.
+              {t("customize.body", {
+                target: workspace?.name ?? t("customize.thisWorkspace"),
+              })}
             </p>
           </div>
           <div className="view-header__actions">
             {workspacePicker}
             <button
-              aria-label="Refresh"
+              aria-label={t("customize.refresh")}
               className="icon-button resource-refresh"
-              title="Refresh"
+              title={t("customize.refresh")}
               type="button"
               onClick={onRefresh}
             >
@@ -125,7 +129,7 @@ export function CustomizePage({
                 type="button"
                 onClick={() => onTryCommand(NEW_SKILL_PROMPT)}
               >
-                New skill
+                {t("customize.newSkill")}
               </button>
             ) : null}
           </div>
@@ -133,21 +137,21 @@ export function CustomizePage({
 
         <div className="resource-toolbar">
           <div
-            aria-label="Skills and extensions"
+            aria-label={t("customize.title")}
             className="resource-tabs"
             role="tablist"
             onKeyDown={handleTabKeyDown}
           >
             <ResourceTab
               count={skills.length}
-              label="Skills"
+              label={t("customize.tab.skills")}
               selected={tab === "skills"}
               tab="skills"
               onSelect={() => onSelectTab("skills")}
             />
             <ResourceTab
               count={extensions.length}
-              label="Extensions"
+              label={t("customize.tab.extensions")}
               selected={tab === "extensions"}
               tab="extensions"
               onSelect={() => onSelectTab("extensions")}
@@ -156,8 +160,8 @@ export function CustomizePage({
           <label className="resource-search">
             <SearchIcon />
             <input
-              aria-label={`Search ${tab}`}
-              placeholder={`Search ${tab}`}
+              aria-label={t("customize.search", { tab: tabLabel })}
+              placeholder={t("customize.search", { tab: tabLabel })}
               spellCheck={false}
               type="search"
               value={query}
@@ -178,10 +182,8 @@ export function CustomizePage({
         >
           {!workspace ? (
             <div className="settings-group resource-empty">
-              <div className="resource-empty__title">Open a folder first</div>
-              <p className="resource-empty__body">
-                Skills and extensions are discovered per workspace, plus your user folders.
-              </p>
+              <div className="resource-empty__title">{t("customize.empty.title")}</div>
+              <p className="resource-empty__body">{t("customize.empty.body")}</p>
             </div>
           ) : tab === "skills" ? (
             <SkillsTab

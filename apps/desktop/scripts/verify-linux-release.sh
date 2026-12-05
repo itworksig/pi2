@@ -174,8 +174,8 @@ verify_deb_archive() {
   assert_control_field Architecture "amd64"
   assert_control_field Section "devel"
   assert_control_field Priority "optional"
-  assert_control_field Maintainer "Matthew Lam <minghinmatthew.lam@gmail.com>"
-  assert_control_field Homepage "https://github.com/minghinmatthewlam/pi-gui"
+  assert_control_field Maintainer "itworksig <itworksig@users.noreply.github.com>"
+  assert_control_field Homepage "https://github.com/itworksig/pi2"
 
   local description
   description="$(dpkg-deb --field "$deb" Description | head -n 1)"

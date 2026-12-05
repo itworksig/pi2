@@ -4,6 +4,7 @@ import type {
   RuntimeSnapshot,
 } from "@pi-gui/session-driver/runtime-types";
 import type { DesktopAppState, WorkspaceRecord } from "../../../contracts/desktop-state";
+import { SETTINGS_GLOBAL_WORKSPACE_ID } from "../../../contracts/desktop-state";
 import { resolveRepoWorkspaceId } from "../../../contracts/workspace-roots";
 
 export function toModelSettingsSnapshot(
@@ -67,10 +68,10 @@ export function getEffectiveModelRuntime(
   >,
   workspace: WorkspaceRecord | undefined,
 ): RuntimeSnapshot | undefined {
-  if (!workspace) {
-    return undefined;
-  }
-  const runtime = state.runtimeByWorkspace[workspace.id];
+  // With no folder open, provider settings run against the app-global runtime.
+  const runtime = workspace
+    ? state.runtimeByWorkspace[workspace.id]
+    : state.runtimeByWorkspace[SETTINGS_GLOBAL_WORKSPACE_ID];
   if (!runtime) {
     return undefined;
   }

@@ -53,6 +53,7 @@ import { listWorkspaceFiles, readWorkspaceFile } from "./platform/files/app-stor
 import { resolveExistingWorkspacePath } from "./platform/files/workspace-paths";
 import { MAIN_DEV_RELOAD_MARKER } from "./dev-reload-main-probe";
 import { NotificationManager } from "./platform/notification-manager";
+import { createAppUpdater } from "./platform/app-updater";
 import { NotificationPermissionService } from "./platform/notification-permission";
 import { checkForUpdate, initUpdateChecker, openReleasesPage } from "./platform/update-checker";
 import { ThemeManager } from "./platform/theme-manager";
@@ -310,6 +311,22 @@ const appIconPath = app.isPackaged
   ? path.join(process.resourcesPath, "icon.png")
   : path.join(__dirname, "..", "..", "resources", "icon.png");
 const appIcon = nativeImage.createFromPath(appIconPath);
+
+// Show this app's icon from the first frame instead of the generic Electron
+// icon: set the dock image as early as the dock exists. The ready handler sets
+// it again as a fallback for shells where the dock is not ready at load time.
+function applyEarlyDockIcon(): void {
+  if (process.platform !== "darwin" || app.isPackaged) {
+    return;
+  }
+  try {
+    app.dock?.setIcon(appIcon);
+  } catch {
+    // Dock not ready yet; the ready handler retries.
+  }
+}
+app.on("will-finish-launching", applyEarlyDockIcon);
+applyEarlyDockIcon();
 
 function parseExternalWebUrl(url: string): URL | null {
   try {
@@ -656,7 +673,7 @@ function createWindow(): BrowserWindow {
     void window.loadURL(process.env.ELECTRON_RENDERER_URL as string).catch((error: unknown) => {
       console.error("[main] loadURL failed", error);
     });
-    if (process.env.PI_APP_OPEN_DEVTOOLS !== "0") {
+    if (process.env.PI_APP_OPEN_DEVTOOLS === "1") {
       window.webContents.openDevTools({ mode: "detach" });
     }
   } else {
@@ -930,7 +947,7 @@ if (augmentedPath.changed && !(appTestMode && process.env.PI_APP_TEST_EXACT_PATH
   process.env.PATH = augmentedPath.path;
 }
 
-app.setName("pi");
+app.setName("pi2");
 
 const configuredUserDataDir = process.env.PI_APP_USER_DATA_DIR?.trim() || app.getPath("userData");
 app.setPath("userData", configuredUserDataDir);
@@ -964,9 +981,7 @@ app
     // On macOS, packaged builds already render the dock icon from `icon.icns`
     // in the app bundle. In dev we override the generic Electron dock icon with
     // the real PNG so the running app looks right end-to-end.
-    if (process.platform === "darwin" && !app.isPackaged) {
-      app.dock?.setIcon(appIcon);
-    }
+    applyEarlyDockIcon();
 
     let generateThreadTitleOverride:
       | ((
@@ -1150,6 +1165,16 @@ app
       stopUpdateChecker = initUpdateChecker();
     }
 
+    const appUpdater = createAppUpdater({
+      sendState: (state) => {
+        for (const window of windowOwner.allWindows()) {
+          if (canPublishToWindow(window)) {
+            window.webContents.send(desktopIpc.updateStateChanged, state);
+          }
+        }
+      },
+    });
+
     registerDesktopIpc({
       windows: windowOwner,
       owners: {
@@ -1174,6 +1199,7 @@ app
         orchestration: store,
         scheduledTasks: store,
         settings: store,
+        updates: appUpdater,
         composerDraftFlush: composerDraftFlusher,
       },
       capabilities: {

@@ -1053,6 +1053,50 @@ export class SessionSupervisor {
     await this.updateArchivedState(sessionRef, undefined);
   }
 
+  /**
+   * Permanently remove a session: its catalog entry, tracked session-file path
+   * and the pi `.jsonl` transcript on disk. The live runtime is torn down before
+   * the file is unlinked so nothing writes the file being removed. Irreversible;
+   * the app layer asks the person to confirm before calling this.
+   */
+  async deleteSession(sessionRef: SessionRef): Promise<void> {
+    await this.runWorkspaceMutation(sessionRef.workspaceId, async () => {
+      const key = sessionKey(sessionRef);
+      const entry = await this.catalogs.sessions.getSession(sessionRef);
+      const record = this.records.get(key);
+      const sessionFile =
+        record?.sessionFile ??
+        entry?.sessionFilePath ??
+        (await this.catalogs.getSessionFile(sessionRef)) ??
+        (await this.findSessionFileOnDisk(sessionRef));
+
+      if (record) {
+        if (record.session) {
+          try {
+            await record.session.abort();
+          } catch {
+            // Best effort; the runtime is disposed below regardless.
+          }
+        }
+        record.unsubscribeAgent?.();
+        record.unsubscribeAgent = undefined;
+        record.listeners.clear();
+        await this.disposeRecordRuntimeSafely(record);
+        this.records.delete(key);
+      }
+
+      await this.catalogs.sessions.deleteSession(sessionRef);
+      await this.catalogs.deleteSessionFile(sessionRef);
+
+      if (sessionFile) {
+        // Drop the transcript and any lease a crashed writer left behind, so the
+        // id cannot be shadowed by a stale file.
+        await removeSessionFile(sessionFile);
+        await removeSessionFile(sessionLeasePath(sessionFile));
+      }
+    });
+  }
+
   async sendUserMessage(sessionRef: SessionRef, input: SessionMessageInput): Promise<void> {
     const record = await this.ensureRecord(sessionRef);
     // Counted until the send marks the session busy, so an idle-only archive cannot
@@ -3366,6 +3410,17 @@ function findBranchEntryForRenderedMessageIndex(
   return undefined;
 }
 
+/** Unlink a session file, tolerating one that is already gone. */
+async function removeSessionFile(filePath: string): Promise<void> {
+  try {
+    await unlink(filePath);
+  } catch (error) {
+    if (!isMissingFileError(error)) {
+      throw error;
+    }
+  }
+}
+
 async function removeIntermediateForkSession(
   sessionFile: string | undefined,
   keepSessionFile: string | undefined,
@@ -3373,13 +3428,7 @@ async function removeIntermediateForkSession(
   if (!sessionFile || (keepSessionFile && resolve(sessionFile) === resolve(keepSessionFile))) {
     return;
   }
-  try {
-    await unlink(sessionFile);
-  } catch (error) {
-    if (!isMissingFileError(error)) {
-      throw error;
-    }
-  }
+  await removeSessionFile(sessionFile);
 }
 
 function clampThinkingLevel(level: string, availableLevels: readonly string[]): string {

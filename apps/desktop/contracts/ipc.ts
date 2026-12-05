@@ -55,6 +55,22 @@ import type {
 export type DesktopNotificationPermissionStatus =
   "granted" | "denied" | "default" | "unsupported" | "unknown";
 
+/** In-app update status, shared by the main-process updater and the Settings page. */
+export type AppUpdateState =
+  | { readonly status: "unsupported"; readonly currentVersion: string }
+  | { readonly status: "idle"; readonly currentVersion: string }
+  | { readonly status: "checking"; readonly currentVersion: string }
+  | { readonly status: "available"; readonly currentVersion: string; readonly version: string }
+  | { readonly status: "up-to-date"; readonly currentVersion: string }
+  | {
+      readonly status: "downloading";
+      readonly currentVersion: string;
+      readonly version: string;
+      readonly percent: number;
+    }
+  | { readonly status: "downloaded"; readonly currentVersion: string; readonly version: string }
+  | { readonly status: "error"; readonly currentVersion: string; readonly message: string };
+
 export interface CustomProviderModelConfig {
   readonly id: string;
   readonly contextWindow?: number;
@@ -147,6 +163,7 @@ export const desktopIpc = {
   renameSession: "pi-gui:rename-session",
   archiveSession: "pi-gui:archive-session",
   unarchiveSession: "pi-gui:unarchive-session",
+  deleteSession: "pi-gui:delete-session",
   markSessionRead: "pi-gui:mark-session-read",
   setSessionPinned: "pi-gui:set-session-pinned",
   createSession: "pi-gui:create-session",
@@ -202,6 +219,11 @@ export const desktopIpc = {
   terminalData: "pi-gui:terminal-data",
   terminalExit: "pi-gui:terminal-exit",
   terminalError: "pi-gui:terminal-error",
+  getUpdateState: "pi-gui:get-update-state",
+  checkForUpdates: "pi-gui:check-for-updates",
+  downloadUpdate: "pi-gui:download-update",
+  installUpdate: "pi-gui:install-update",
+  updateStateChanged: "pi-gui:update-state-changed",
   getNotificationPermissionStatus: "pi-gui:get-notification-permission-status",
   requestNotificationPermission: "pi-gui:request-notification-permission",
   openSystemNotificationSettings: "pi-gui:open-system-notification-settings",
@@ -758,6 +780,8 @@ export interface PiDesktopApi {
   renameSession(target: WorkspaceSessionTarget, title: string): Promise<DesktopAppState>;
   archiveSession(target: WorkspaceSessionTarget): Promise<DesktopAppState>;
   unarchiveSession(target: WorkspaceSessionTarget): Promise<DesktopAppState>;
+  /** Permanently deletes the thread and its stored transcript. Irreversible. */
+  deleteSession(target: WorkspaceSessionTarget): Promise<DesktopAppState>;
   markSessionRead(target: WorkspaceSessionTarget): Promise<DesktopAppState>;
   setSessionPinned(target: WorkspaceSessionTarget, pinned: boolean): Promise<DesktopAppState>;
   createSession(input: CreateSessionInput): Promise<DesktopAppState>;
@@ -870,6 +894,11 @@ export interface PiDesktopApi {
   onTerminalData(listener: (event: TerminalDataEvent) => void): () => void;
   onTerminalExit(listener: (event: TerminalExitEvent) => void): () => void;
   onTerminalError(listener: (event: TerminalErrorEvent) => void): () => void;
+  getUpdateState(): Promise<AppUpdateState>;
+  checkForUpdates(): Promise<AppUpdateState>;
+  downloadUpdate(): Promise<AppUpdateState>;
+  installUpdate(): Promise<void>;
+  onUpdateStateChanged(callback: (state: AppUpdateState) => void): () => void;
   getNotificationPermissionStatus(): Promise<DesktopNotificationPermissionStatus>;
   requestNotificationPermission(): Promise<DesktopNotificationPermissionStatus>;
   openSystemNotificationSettings(): Promise<void>;

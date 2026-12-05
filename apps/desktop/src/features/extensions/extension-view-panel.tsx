@@ -7,6 +7,7 @@ import type {
   ExtensionViewMessage,
 } from "../../../contracts/extension-views";
 import { RefreshIcon } from "../../ui/icons";
+import { useTranslation } from "../../i18n";
 
 export interface ExtensionViewTheme {
   readonly mode: "light" | "dark";
@@ -38,6 +39,7 @@ export function ExtensionViewPanel({
   readonly onBeforePrepareTaskDraft: () => Promise<void>;
   readonly onPrepareTaskDraftPendingChange: (pending: boolean, requestKey: string) => void;
 }) {
+  const { t } = useTranslation();
   const [state, setState] = useState<ViewState>({ kind: "opening" });
   const [reloadNonce, setReloadNonce] = useState(0);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -282,21 +284,21 @@ export function ExtensionViewPanel({
           onClick={() => setReloadNonce((value) => value + 1)}
         >
           <RefreshIcon />
-          Reload view
+          {t("extensions.view.reload")}
         </button>
       </header>
       {state.kind === "failed" ? (
         <div className="extension-view-panel__status" role="status">
-          <h3>Couldn’t open this view</h3>
+          <h3>{t("extensions.view.openFailed")}</h3>
           <p>{state.message}</p>
-          <p>The extension’s commands remain available. Reload view reconnects its interface.</p>
+          <p>{t("extensions.view.openFailedBody")}</p>
         </div>
       ) : null}
       <div className="extension-view-panel__body">
         {state.kind === "opening" || state.kind === "mounting" ? (
           // Covers the frame while it mounts, so the frame keeps its place when the view becomes ready.
           <div className="extension-view-panel__status extension-view-panel__loading" role="status">
-            Loading extension view…
+            {t("extensions.view.loading")}
           </div>
         ) : null}
         {connection ? (

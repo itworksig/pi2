@@ -100,56 +100,6 @@ pnpm --filter @pi-gui/desktop run test:e2e:all
 
 ## Marketing media
 
-The root commands own published marketing outputs:
-
-- `pnpm marketing:media` records the README and pi-gui.com media in
-  `apps/website/public/media/`: the hero video and poster, and light and dark stills of the thread
-  list, review, terminal and command palette. It runs
-  [`scripts/product-media/capture.media.ts`](scripts/product-media/capture.media.ts), which drives
-  a real agent run on Linux in its own 2x Xvfb display and records it with ffmpeg. The run
-  needs `PI_GUI_MARKETING_PROVIDER`, `PI_GUI_MARKETING_MODEL` and `PI_APP_REAL_AUTH_SOURCE_DIR` (the
-  pi agent directory holding `auth.json`); only the selected provider's saved credentials are
-  copied, into a private temporary directory, and that copy is deleted afterwards. If pi refreshes an OAuth
-  token during the run, the refreshed token is not written back, so a provider that rotates refresh
-  tokens may ask you to sign in again; an API key avoids that. Install Inter and
-  JetBrains Mono first so Linux captures match the macOS fonts.
-- `pnpm marketing:capture` writes the three Remotion inputs in
-  `video/public/captures/`. The parallel-session capture starts two threads with initial prompts and
-  requires both sessions to report `running` before recording or publishing the clip. The command
-  submits real prompts, so it fails unless
-  `PI_GUI_MARKETING_ALLOW_PROVIDER_ENV=1`, `PI_GUI_MARKETING_PROVIDER`, and
-  `PI_GUI_MARKETING_MODEL` explicitly select the provider environment to use.
-- `pnpm marketing:render` consumes those clips and renders `video/out/pi-showcase.mp4`.
-
-[`scripts/marketing-assets.json`](../../scripts/marketing-assets.json) is the producer-to-consumer
-manifest. Preserve existing media and capture evidence. For a proof run, set
-`PI_GUI_MARKETING_STAGE_DIR` to an empty directory so capture commands write the same output tree
-there without replacing tracked media. The product media capture scrubs ambient provider
-credentials and retains its profile, workspaces and raw recording under
-`.artifacts/marketing/product-media/`.
-Showcase capture writes an empty auth file, does not copy ambient credentials, and retains its
-synthetic profiles and frames under `.artifacts/marketing/showcase-captures/`.
-
-For the macOS Core run on `main`, use:
-
-```bash
-pnpm --filter @pi-gui/desktop run test:e2e:ci:mac
-```
-
-Linux CI also validates packaging via:
-
-```bash
-pnpm --filter @pi-gui/desktop run package:linux
-pnpm --dir apps/desktop run verify:packaged-runtime-deps:linux
-```
-
-Windows release CI validates packaging via:
-
-```bash
-pnpm --filter @pi-gui/desktop run package:win:dir
-pnpm --dir apps/desktop run verify:packaged-runtime-deps:windows
-```
-
 ## What A Passing Check Proves
 
 `pnpm check` at the repository root proves the static/unit baseline described in [CI baseline](../../docs/ci-baseline.md), not Electron, provider, or native behavior. Core Electron specs can use fixtures and injected events. Report fixture-backed Electron, deterministic runtime integration, real-provider conversation, native OS, and packaged-artifact evidence separately.

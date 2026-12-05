@@ -135,6 +135,10 @@ function normalizeLaunchOptions(
 
 function electronCliArgs(entry?: string): string[] {
   const args = entry ? [entry] : [];
+  // Pin the app to English in every lane: the renderer follows the OS language
+  // for translated copy, so an English-machine assertion would fail on a
+  // localized developer machine. Specs locate by English copy or stable ids.
+  args.push("--lang=en-US");
   if (process.platform === "linux") {
     // A never-shown X11 window draws ~1.5 frames/s, which starves rAF-driven layout
     // and native wheel scrolling in background test mode.

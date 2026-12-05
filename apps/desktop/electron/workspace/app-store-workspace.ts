@@ -40,6 +40,7 @@ type WorkspaceDriver = Pick<
   | "archiveSession"
   | "archiveSessionIfIdle"
   | "createSession"
+  | "deleteSession"
   | "forkSession"
   | "generateThreadTitle"
   | "removeWorkspace"
@@ -120,6 +121,8 @@ export interface WorkspaceOwner {
     expect: { readonly lastRunOutcome: SessionRunOutcome },
   ): Promise<DesktopAppState>;
   unarchiveSession(target: WorkspaceSessionTarget): Promise<DesktopAppState>;
+  /** Permanently deletes the thread and its stored transcript. Irreversible. */
+  deleteSession(target: WorkspaceSessionTarget): Promise<DesktopAppState>;
   createSession(input: CreateSessionInput): Promise<DesktopAppState>;
   syncCurrentWorkspace(): Promise<DesktopAppState>;
   createWorktree(input: CreateWorktreeInput): Promise<DesktopAppState>;
@@ -143,6 +146,7 @@ export function createWorkspaceOwner(store: WorkspaceOwnerHost): WorkspaceOwner 
     archiveSession: (target) => archiveSession(store, target),
     archiveIdleSession: (sessionRef, expect) => archiveIdleSession(store, sessionRef, expect),
     unarchiveSession: (target) => unarchiveSession(store, target),
+    deleteSession: (target) => deleteSession(store, target),
     createSession: (input) => createSession(store, input),
     syncCurrentWorkspace: () => syncCurrentWorkspace(store),
     createWorktree: (input) => worktree.createWorktree(store, input),
@@ -420,6 +424,23 @@ async function unarchiveSession(
       clearLastError: true,
       activeView: "threads",
     });
+  });
+}
+
+async function deleteSession(
+  store: WorkspaceOwnerHost,
+  target: WorkspaceSessionTarget,
+): Promise<DesktopAppState> {
+  await store.initialize();
+
+  return store.withErrorHandling(async () => {
+    const sessionRef = toSessionRef(target);
+    store.clearPendingAutoTitle(sessionRef);
+    store.unpinSession(sessionRef);
+    await store.driver.deleteSession(sessionRef);
+    // Same selection fallback as archiving: the deleted thread is gone, so the
+    // open pane moves to the next live thread (or clears when none is left).
+    return store.refreshState(selectionAfterArchiving(store.workspaceState(), target));
   });
 }
 

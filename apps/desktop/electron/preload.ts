@@ -21,6 +21,7 @@ import {
   type NewMcpServerInput,
   type ChangedFilesResult,
   type DesktopNotificationPermissionStatus,
+  type AppUpdateState,
   type WorkspaceFilePreview,
   type PiDesktopCommand,
   type PiDesktopStateListener,
@@ -272,6 +273,8 @@ contextBridge.exposeInMainWorld("piApp", {
     ipcRenderer.invoke(desktopIpc.archiveSession, target) as Promise<DesktopAppState>,
   unarchiveSession: (target: WorkspaceSessionTarget) =>
     ipcRenderer.invoke(desktopIpc.unarchiveSession, target) as Promise<DesktopAppState>,
+  deleteSession: (target: WorkspaceSessionTarget) =>
+    ipcRenderer.invoke(desktopIpc.deleteSession, target) as Promise<DesktopAppState>,
   markSessionRead: (target: WorkspaceSessionTarget) =>
     ipcRenderer.invoke(desktopIpc.markSessionRead, target) as Promise<DesktopAppState>,
   setSessionPinned: (target: WorkspaceSessionTarget, pinned: boolean) =>
@@ -527,6 +530,17 @@ contextBridge.exposeInMainWorld("piApp", {
     ) as Promise<DesktopNotificationPermissionStatus>,
   openSystemNotificationSettings: () =>
     ipcRenderer.invoke(desktopIpc.openSystemNotificationSettings) as Promise<void>,
+  getUpdateState: () => ipcRenderer.invoke(desktopIpc.getUpdateState) as Promise<AppUpdateState>,
+  checkForUpdates: () => ipcRenderer.invoke(desktopIpc.checkForUpdates) as Promise<AppUpdateState>,
+  downloadUpdate: () => ipcRenderer.invoke(desktopIpc.downloadUpdate) as Promise<AppUpdateState>,
+  installUpdate: () => ipcRenderer.invoke(desktopIpc.installUpdate) as Promise<void>,
+  onUpdateStateChanged: (callback: (state: AppUpdateState) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, state: AppUpdateState) => callback(state);
+    ipcRenderer.on(desktopIpc.updateStateChanged, handler);
+    return () => {
+      ipcRenderer.removeListener(desktopIpc.updateStateChanged, handler);
+    };
+  },
   onNotificationPermissionStatusChanged: (
     callback: (status: DesktopNotificationPermissionStatus) => void,
   ) => {

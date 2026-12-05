@@ -1,3 +1,4 @@
+import type { Translate } from "../../i18n";
 import type { PaletteFilter, PaletteItem, PaletteSection } from "./command-palette";
 import { rankByFuzzy, type RankedMatch } from "./fuzzy-match";
 
@@ -6,12 +7,14 @@ export type PaletteCandidate = Omit<PaletteItem, "titleMatches" | "detailMatches
 
 export type CommandFilter = "all" | "chats" | "workspaces" | "actions";
 
-export const COMMAND_FILTERS: readonly PaletteFilter<CommandFilter>[] = [
-  { id: "all", label: "All" },
-  { id: "chats", label: "Chats" },
-  { id: "workspaces", label: "Workspaces" },
-  { id: "actions", label: "Actions" },
-];
+export function commandFilters(t: Translate): readonly PaletteFilter<CommandFilter>[] {
+  return [
+    { id: "all", label: t("commandPalette.filter.all") },
+    { id: "chats", label: t("commandPalette.filter.chats") },
+    { id: "workspaces", label: t("commandPalette.filter.workspaces") },
+    { id: "actions", label: t("commandPalette.filter.actions") },
+  ];
+}
 
 const RECENT_CHAT_COUNT = 5;
 const ALL_FILTER_LIMITS = { chats: 8, workspaces: 5, actions: 8 } as const;
@@ -41,36 +44,51 @@ function rankedSection(
  * single filter lists its kind. A query ranks each kind by title, and All puts
  * the kind with the strongest match first.
  */
-export function buildCommandSections(input: {
-  readonly query: string;
-  readonly filter: CommandFilter;
-  /** Most recently used first. */
-  readonly chats: readonly PaletteCandidate[];
-  readonly workspaces: readonly PaletteCandidate[];
-  readonly actions: readonly PaletteCandidate[];
-}): readonly PaletteSection[] {
+export function buildCommandSections(
+  input: {
+    readonly query: string;
+    readonly filter: CommandFilter;
+    /** Most recently used first. */
+    readonly chats: readonly PaletteCandidate[];
+    readonly workspaces: readonly PaletteCandidate[];
+    readonly actions: readonly PaletteCandidate[];
+  },
+  t: Translate,
+): readonly PaletteSection[] {
   const { query, filter, chats, workspaces, actions } = input;
   if (query.trim() === "") {
     switch (filter) {
       case "chats":
-        return [{ id: "chats", label: "Chats", items: chats.slice(0, SINGLE_FILTER_LIMIT) }];
+        return [
+          {
+            id: "chats",
+            label: t("commandPalette.section.chats"),
+            items: chats.slice(0, SINGLE_FILTER_LIMIT),
+          },
+        ];
       case "workspaces":
-        return [{ id: "workspaces", label: "Workspaces", items: workspaces }];
+        return [
+          { id: "workspaces", label: t("commandPalette.section.workspaces"), items: workspaces },
+        ];
       case "actions":
-        return [{ id: "actions", label: "Actions", items: actions }];
+        return [{ id: "actions", label: t("commandPalette.section.actions"), items: actions }];
       case "all":
         return [
-          { id: "recents", label: "Recents", items: chats.slice(0, RECENT_CHAT_COUNT) },
-          { id: "actions", label: "Actions", items: actions },
+          {
+            id: "recents",
+            label: t("commandPalette.section.recents"),
+            items: chats.slice(0, RECENT_CHAT_COUNT),
+          },
+          { id: "actions", label: t("commandPalette.section.actions"), items: actions },
         ];
     }
   }
 
   const single = filter !== "all";
   const kinds = [
-    { id: "chats", label: "Chats", candidates: chats },
-    { id: "workspaces", label: "Workspaces", candidates: workspaces },
-    { id: "actions", label: "Actions", candidates: actions },
+    { id: "chats", label: t("commandPalette.section.chats"), candidates: chats },
+    { id: "workspaces", label: t("commandPalette.section.workspaces"), candidates: workspaces },
+    { id: "actions", label: t("commandPalette.section.actions"), candidates: actions },
   ] as const;
   return kinds
     .filter((kind) => !single || kind.id === filter)
@@ -99,18 +117,21 @@ export function splitPath(path: string): { readonly name: string; readonly direc
  * Cmd-P results. With no query, the thread's open file tabs, newest first.
  * A query shows the ranked paths (from rankPaths) with name and directory highlights.
  */
-export function buildFileSections(input: {
-  readonly query: string;
-  readonly ranked: readonly RankedMatch<string>[];
-  readonly openTabs: readonly string[];
-  readonly toCandidate: (path: string) => PaletteCandidate;
-}): readonly PaletteSection[] {
+export function buildFileSections(
+  input: {
+    readonly query: string;
+    readonly ranked: readonly RankedMatch<string>[];
+    readonly openTabs: readonly string[];
+    readonly toCandidate: (path: string) => PaletteCandidate;
+  },
+  t: Translate,
+): readonly PaletteSection[] {
   const { query, ranked, openTabs, toCandidate } = input;
   if (query.trim() === "") {
     return [
       {
         id: "open-files",
-        label: "Open files",
+        label: t("commandPalette.section.openFiles"),
         items: [...openTabs].reverse().map(toCandidate),
       },
     ];
@@ -126,7 +147,7 @@ export function buildFileSections(input: {
       detailMatches: match.positions.filter((position) => position < directory.length),
     };
   });
-  return [{ id: "files", label: "Files", items }];
+  return [{ id: "files", label: t("commandPalette.section.files"), items }];
 }
 
 export function buildListSection(input: {

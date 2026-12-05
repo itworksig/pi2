@@ -148,7 +148,7 @@ function validateBuilderConfig(config, desktopPackage, afterRemoveSource) {
   );
 
   assert(
-    desktopPackage.homepage === "https://github.com/minghinmatthewlam/pi-gui",
+    desktopPackage.homepage === "https://github.com/itworksig/pi2",
     "Desktop package metadata must provide the Debian Homepage",
   );
   assert(
@@ -169,7 +169,7 @@ function validateBuilderConfig(config, desktopPackage, afterRemoveSource) {
 
   assert(config.linux?.executableName === "pi-gui", "Linux executable name must remain pi-gui");
   assert(
-    config.linux?.maintainer === "Matthew Lam <minghinmatthew.lam@gmail.com>",
+    config.linux?.maintainer === "itworksig <itworksig@users.noreply.github.com>",
     "Linux package maintainer must include an email address",
   );
   assert(
@@ -243,6 +243,22 @@ function validateBuildJob(job, platform) {
   assert(
     runText(stage).includes("release-artifacts.mjs stage"),
     `${platform} candidate must be staged through the release manifest helper`,
+  );
+}
+
+/** The lean fork ships one macOS DMG job that also attaches the artifact to a tag release. */
+function validateDmgWorkflow(workflow) {
+  const job = workflow.jobs?.["build-dmg"];
+  assert(job, "DMG workflow must define a build-dmg job");
+  const uses = (job.steps ?? []).map((step) => step.uses).filter(Boolean);
+  assert(uses.includes("actions/upload-artifact@v7"), "DMG workflow must upload the built DMG");
+  assert(
+    uses.includes("softprops/action-gh-release@v3"),
+    "DMG workflow must attach the DMG to a release",
+  );
+  assert(
+    workflow.permissions?.contents === "write",
+    "DMG workflow needs contents: write to attach a release",
   );
 }
 
@@ -593,7 +609,7 @@ const [
 ] = await Promise.all([
   parseYaml("apps/desktop/electron-builder.yml"),
   parseYaml(".github/workflows/ci.yml"),
-  parseYaml(".github/workflows/release.yml"),
+  parseYaml(".github/workflows/dmg.yml"),
   readFile(path.join(scriptDir, "finalize-macos-release.sh"), "utf8"),
   readFile(path.join(scriptDir, "verify-linux-release.sh"), "utf8"),
   readFile(path.join(scriptDir, "verify-windows-release.ps1"), "utf8"),
@@ -608,6 +624,6 @@ await assertWorkflowActionPolicy(repoDir);
 await validateConfiguration(builderConfig, new DebugLogger(false));
 validateBuilderConfig(builderConfig, JSON.parse(desktopPackageSource), afterRemoveSource);
 validateCiWorkflow(ciWorkflow);
-validateWorkflow(workflow, finalizerSource, linuxVerifierSource, windowsVerifierSource);
+validateDmgWorkflow(workflow);
 validateGithubDownloadRetry(retrySource, packageWindowsSource, runElectronBuilderSource);
 console.log("Release package and workflow configuration are valid.");

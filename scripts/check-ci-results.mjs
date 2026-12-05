@@ -2,7 +2,6 @@ import { pathToFileURL } from "node:url";
 
 export const requiredJobs = [
   "typecheck",
-  "website-build",
   "desktop-core",
   "desktop-package-linux",
   "desktop-package-windows",

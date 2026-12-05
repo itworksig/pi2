@@ -401,6 +401,8 @@ export interface SessionDriver {
   openSession(sessionRef: SessionRef): Promise<SessionSnapshot>;
   archiveSession(sessionRef: SessionRef): Promise<void>;
   unarchiveSession(sessionRef: SessionRef): Promise<void>;
+  /** Removes the session and its stored transcript for good. Destructive and irreversible. */
+  deleteSession(sessionRef: SessionRef): Promise<void>;
   sendUserMessage(sessionRef: SessionRef, input: SessionMessageInput): Promise<void>;
   replaceQueuedMessages(
     sessionRef: SessionRef,

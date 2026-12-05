@@ -1,6 +1,6 @@
-appId: com.pi-gui.desktop
-productName: pi-gui
-copyright: Copyright 2026 Matthew Lam
+appId: com.pi2.desktop
+productName: pi2
+copyright: Copyright 2026 itworksig
 electronVersion: 37.10.3
 
 directories:
@@ -55,7 +55,7 @@ mac:
 linux:
   category: Development
   executableName: pi-gui
-  maintainer: Matthew Lam <minghinmatthew.lam@gmail.com>
+  maintainer: itworksig <itworksig@users.noreply.github.com>
   vendor: pi-gui
   synopsis: Codex-style desktop app for the pi coding agent
   description: A native desktop interface for pi coding agent sessions, workspaces, and tools.
@@ -121,5 +121,5 @@ dmg:
 
 publish:
   provider: github
-  owner: minghinmatthewlam
-  repo: pi-gui
+  owner: itworksig
+  repo: pi2

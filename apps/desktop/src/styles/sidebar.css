@@ -55,6 +55,11 @@
   padding-top: var(--titlebar-inset-top);
 }
 
+/* Settings lives below the thread list, apart from the work navigation. */
+.sidebar__footer {
+  border-top: 1px solid var(--line);
+}
+
 .sidebar__nav {
   display: grid;
   gap: 2px;
