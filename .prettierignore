@@ -34,17 +34,6 @@
 /packages/*/.turbo/
 /packages/*/test-results/
 /packages/*/playwright-report/
-/video/dist/
-/video/dist-electron/
-/video/out/
-/video/build/
-/video/release/
-/video/release-*/
-/video/.next/
-/video/.cache/
-/video/.turbo/
-/video/test-results/
-/video/playwright-report/
 **/*.tsbuildinfo
 .artifacts/
 .cursor/
@@ -52,10 +41,7 @@
 .worktrees/
 .claude/worktrees/
 .codex/worktrees/
-plans/
 pnpm-lock.yaml
 main.js
 patches/
 
-# Checked-in browser builds for the installable extension examples.
-/examples/desktop-extensions/*/dist/
