@@ -21,7 +21,7 @@ const technicalCopy = new Set([
   "~/.pi/agent/models.json",
   "/bin/zsh",
   // The product name is written the same in every language.
-  "pi-gui",
+  "pi2",
   // Keyboard key names on the palette footer.
   "Tab",
   "Esc",

@@ -12,6 +12,7 @@ import {
   waitForWorkspaceByPath,
   type DesktopHarness,
 } from "../helpers/electron-app";
+import { openCustomizeView } from "../helpers/electron-app";
 
 /**
  * Linux windows are frameless, so the app draws one title bar with minimize,
@@ -82,12 +83,12 @@ test("every screen has window controls on Linux and none elsewhere", async () =>
     await expectWindowControls(window);
     await window.getByRole("button", { name: "Back to app" }).click();
 
-    await window.getByRole("button", { name: "Skills", exact: true }).click();
+    await openCustomizeView(window, "skills");
     await expect(window.getByTestId("skills-surface")).toBeVisible();
     await expectWindowControls(window);
     await window.getByRole("button", { name: "Back to app" }).click();
 
-    await window.getByRole("button", { name: "Extensions", exact: true }).click();
+    await openCustomizeView(window, "extensions");
     await expect(window.getByTestId("extensions-surface")).toBeVisible();
     await expectWindowControls(window);
     await window.getByRole("button", { name: "Back to app" }).click();

@@ -16,7 +16,7 @@ import type {
   WorkspaceRecord,
 } from "../../contracts/desktop-state";
 import { resolvePackagedAppExecutable } from "./packaged-app";
-import { TINY_PNG_BASE64 } from "./native-input";
+import { desktopShortcut, TINY_PNG_BASE64 } from "./native-input";
 
 export {
   copyAppBundle,
@@ -2252,4 +2252,19 @@ export async function rejectIpcInvokes(
   sentinel = HYDRATE_TEST_SENTINEL,
 ): Promise<void> {
   await installIpcInvokeControl(harness, channel, { mode: "reject", sentinel });
+}
+
+/**
+ * Opens the Skills and extensions page. It lives in Settings now, so its nav
+ * entry opens the Skills view and the page's tabs switch to Extensions.
+ */
+export async function openCustomizeView(window: Page, tab: "skills" | "extensions"): Promise<void> {
+  await window.keyboard.press(desktopShortcut(","));
+  await expect(window.getByTestId("settings-surface")).toBeVisible();
+  await window.getByRole("button", { name: "Skills and extensions", exact: true }).click();
+  await expect(window.getByTestId("skills-surface")).toBeVisible();
+  if (tab === "extensions") {
+    await window.getByRole("tab", { name: /^Extensions/ }).click();
+    await expect(window.getByTestId("extensions-surface")).toBeVisible();
+  }
 }

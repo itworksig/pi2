@@ -22,7 +22,7 @@ export async function resolvePackagedAppBundle(releaseDir = packagedReleaseDir):
   }
 
   const appBundle =
-    appBundles.find((candidate) => basename(candidate) === "pi-gui.app") ?? appBundles[0];
+    appBundles.find((candidate) => basename(candidate) === "pi2.app") ?? appBundles[0];
   if (!appBundle) {
     throw new Error(
       `No .app bundle found under ${releaseDir}. Run pnpm --filter @pi-gui/desktop run package:dir first.`,

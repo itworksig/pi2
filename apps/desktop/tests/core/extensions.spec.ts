@@ -11,6 +11,7 @@ import {
   seedAgentDir,
   writeProjectExtension,
 } from "../helpers/electron-app";
+import { openCustomizeView } from "../helpers/electron-app";
 
 const extensionSource = String.raw`
 export default function demoExtension(pi) {
@@ -210,7 +211,7 @@ test("labels local package extensions by package root instead of index entrypoin
 
   try {
     const window = await harness.firstWindow();
-    await window.getByRole("button", { name: "Extensions", exact: true }).click();
+    await openCustomizeView(window, "extensions");
     await expect(window.getByTestId("extensions-surface")).toBeVisible();
 
     const extensionCard = window.getByTestId("extensions-list").getByRole("button", {
@@ -498,7 +499,7 @@ test("manages extensions and prefers runtime commands over colliding host action
     await expect(dockBody).toContainText("demo-widget-below:");
     await expect(dockBody).toContainText("Below widget line");
 
-    await window.getByRole("button", { name: "Extensions", exact: true }).click();
+    await openCustomizeView(window, "extensions");
     await expect(window.getByTestId("extensions-surface")).toBeVisible();
     const extensionsList = window.getByTestId("extensions-list");
     const extensionCard = extensionsList.getByRole("button", { name: /demo-extension/i });
@@ -519,7 +520,7 @@ test("manages extensions and prefers runtime commands over colliding host action
     await expect(window.getByTestId("settings-surface")).toBeVisible();
     await window.getByRole("button", { name: "Back to app", exact: true }).click();
 
-    await window.getByRole("button", { name: "Extensions", exact: true }).click();
+    await openCustomizeView(window, "extensions");
     await extensionCard.click();
     await expect(enabledSwitch).not.toBeChecked();
     await enabledSwitch.click();
@@ -647,7 +648,7 @@ test("keeps a single subscription path when an extension creates a child session
   }
 });
 
-test("switches pi-gui tools off app-wide and keeps them off after a restart", async () => {
+test("switches pi2 tools off app-wide and keeps them off after a restart", async () => {
   test.setTimeout(90_000);
   const userDataDir = await makeUserDataDir();
   const workspacePath = await makeWorkspace("pi-gui-tools-workspace");
@@ -663,13 +664,11 @@ test("switches pi-gui tools off app-wide and keeps them off after a restart", as
   };
   const openPiGuiTools = async (window: Page) => {
     const list = window.getByTestId("extensions-list");
-    const openButton = window.getByRole("button", { name: "Extensions", exact: true });
-    // A restart restores the last open view, so Settings may already show the list.
-    await expect(list.or(openButton)).toBeVisible();
+    // A restart restores the last open view, so the list may already be visible.
     if (!(await list.isVisible())) {
-      await openButton.click();
+      await openCustomizeView(window, "extensions");
     }
-    await expect(list.getByRole("heading", { name: /pi-gui tools/ })).toBeVisible();
+    await expect(list.getByRole("heading", { name: /pi2 tools/ })).toBeVisible();
     return list.getByRole("switch", { name: "Enable Thread orchestration" });
   };
 
@@ -721,13 +720,13 @@ test("lists pi's add-ons as Built into pi and switches them in pi's extensions s
   });
   try {
     const window = await harness.firstWindow();
-    await window.getByRole("button", { name: "Extensions", exact: true }).click();
+    await openCustomizeView(window, "extensions");
     const list = window.getByTestId("extensions-list");
     const addons = list.locator("section", {
       has: window.getByRole("heading", { name: /Built into pi/ }),
     });
     const piGuiTools = list.locator("section", {
-      has: window.getByRole("heading", { name: /pi-gui tools/ }),
+      has: window.getByRole("heading", { name: /pi2 tools/ }),
     });
     for (const name of ["MCP servers", "Code mode", "Tool search"]) {
       await expect(addons.getByRole("switch", { name: `Enable ${name}` })).toBeChecked();

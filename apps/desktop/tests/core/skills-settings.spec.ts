@@ -8,6 +8,7 @@ import {
   makeUserDataDir,
   makeWorkspace,
 } from "../helpers/electron-app";
+import { openCustomizeView } from "../helpers/electron-app";
 
 test("shows skills and settings surfaces from runtime data", async () => {
   test.setTimeout(60_000);
@@ -37,7 +38,7 @@ Use this skill when the user wants a short demo workflow.
     const window = await harness.firstWindow();
     await createNamedThread(window, "Skill test session");
 
-    await window.getByRole("button", { name: "Skills", exact: true }).click();
+    await openCustomizeView(window, "skills");
     await expect(window.getByTestId("skills-surface")).toBeVisible();
     await expect(window.getByTestId("skills-list")).toContainText("Demo Skill");
     await window.getByRole("button", { name: /Demo Skill/i }).click();

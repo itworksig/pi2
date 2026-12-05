@@ -44,7 +44,13 @@ export function createAppUpdater(host: AppUpdaterHost): AppUpdater {
 
   const loadUpdater = (): Promise<AutoUpdater> => {
     updaterPromise ??= import("electron-updater").then((module) => {
-      const updater = module.autoUpdater;
+      // Under the bundled CJS build the namespace may hold the module on `default`.
+      const updater =
+        (module as { autoUpdater?: AutoUpdater }).autoUpdater ??
+        (module as { default?: { autoUpdater?: AutoUpdater } }).default?.autoUpdater;
+      if (!updater) {
+        throw new Error("electron-updater did not expose autoUpdater");
+      }
       // Manual download: the person chooses when to spend bandwidth and restart.
       updater.autoDownload = false;
       updater.autoInstallOnAppQuit = true;

@@ -5,6 +5,7 @@ import {
   makeUserDataDir,
   makeWorkspace,
 } from "../helpers/electron-app";
+import { openCustomizeView } from "../helpers/electron-app";
 import { expect, test } from "@playwright/test";
 
 const initialExtensionSource = String.raw`
@@ -70,7 +71,7 @@ test("resets dock expansion on /reload and extension enable or disable transitio
     await expect(dockSummary).toHaveText("Session ready");
     await expect(dockBody).toHaveCount(0);
 
-    await window.getByRole("button", { name: "Extensions", exact: true }).click();
+    await openCustomizeView(window, "extensions");
     const extensionCard = window
       .getByTestId("extensions-list")
       .getByRole("button", { name: /reload-dock-extension/i });
@@ -80,7 +81,7 @@ test("resets dock expansion on /reload and extension enable or disable transitio
     await window.getByRole("button", { name: "Back to app", exact: true }).click();
     await expect(window.getByTestId("extension-dock")).toHaveCount(0);
 
-    await window.getByRole("button", { name: "Extensions", exact: true }).click();
+    await openCustomizeView(window, "extensions");
     await extensionCard.click();
     await window.getByRole("switch", { name: "Enabled", exact: true }).click();
     await expect(window.getByRole("switch", { name: "Enabled", exact: true })).toBeChecked();
@@ -120,7 +121,7 @@ test("refreshes runtime with new extension output and keeps the dock collapsed a
       "reload-dock-extension.ts",
       refreshedExtensionSource,
     );
-    await window.getByRole("button", { name: "Extensions", exact: true }).click();
+    await openCustomizeView(window, "extensions");
     await window.getByRole("button", { name: "Refresh", exact: true }).click();
     await window.getByRole("button", { name: "Back to app", exact: true }).click();
 

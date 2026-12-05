@@ -189,7 +189,7 @@ export const en = {
   "settings.appearance.mode.dark": "Dark",
   "settings.appearance.language.title": "Language",
   "settings.appearance.language.description":
-    "Follow the system language, or pick the language pi-gui shows.",
+    "Follow the system language, or pick the language pi2 shows.",
   "settings.appearance.language.label": "Language",
   "settings.appearance.language.system": "Follow system",
   "settings.appearance.colorPreset.title": "Color preset",
@@ -198,7 +198,7 @@ export const en = {
   "settings.appearance.transparency.description":
     "Let desktop colors show through supported surfaces.",
   "settings.appearance.transparency.label": "Window transparency",
-  "settings.appearance.preset.default": "The pi-gui palette.",
+  "settings.appearance.preset.default": "The pi2 palette.",
   "settings.appearance.preset.catppuccin": "Soft pastel Latte and Mocha variants.",
   "settings.appearance.preset.tokyo-night": "A cool editor palette with a bright Day variant.",
   "settings.appearance.preset.nord": "Low-contrast arctic neutrals and blue accents.",
@@ -208,7 +208,7 @@ export const en = {
   "settings.appearance.preset.vscode": "Familiar editor colours with blue accents.",
   "settings.notifications.groupSystem": "System",
   "settings.notifications.groupSystem.description":
-    "macOS decides whether pi-gui can show desktop notifications at all.",
+    "macOS decides whether pi2 can show desktop notifications at all.",
   "settings.notifications.access.title": "macOS notification access",
   "settings.notifications.access.enabled": "Enabled",
   "settings.notifications.access.turnedOff": "Turned off",
@@ -216,20 +216,20 @@ export const en = {
   "settings.notifications.access.unavailable": "Unavailable",
   "settings.notifications.access.checking": "Checking…",
   "settings.notifications.access.descriptionGranted":
-    "macOS will allow pi-gui to show desktop notifications for background thread updates.",
+    "macOS will allow pi2 to show desktop notifications for background thread updates.",
   "settings.notifications.access.descriptionDenied":
-    "macOS notifications are turned off for pi-gui. Enable them in System Settings to receive background completion alerts.",
+    "macOS notifications are turned off for pi2. Enable them in System Settings to receive background completion alerts.",
   "settings.notifications.access.descriptionDefault":
-    "pi-gui has not asked macOS for desktop notification access yet.",
+    "pi2 has not asked macOS for desktop notification access yet.",
   "settings.notifications.access.descriptionUnsupported":
     "Desktop notifications are unavailable on this system.",
   "settings.notifications.access.descriptionChecking":
-    "Checking whether macOS notifications are available for pi-gui.",
+    "Checking whether macOS notifications are available for pi2.",
   "settings.notifications.turnOn.title": "Turn on notifications",
   "settings.notifications.turnOn.descriptionAsk":
-    "pi-gui asks macOS when active work first moves into the background. You can also ask now.",
+    "pi2 asks macOS when active work first moves into the background. You can also ask now.",
   "settings.notifications.turnOn.descriptionOpen":
-    "macOS notifications are already turned off for pi-gui. Open System Settings to enable them again.",
+    "macOS notifications are already turned off for pi2. Open System Settings to enable them again.",
   "settings.notifications.turnOn.ask": "Ask macOS",
   "settings.notifications.turnOn.openSettings": "Open System Settings",
   "settings.notifications.groupInApp": "In-app alerts",
@@ -334,7 +334,7 @@ export const en = {
   "threads.workspaceMenu.remove": "Remove",
   "threads.rename.cancel": "Cancel",
   "threads.rename.save": "Save",
-  "threads.workspaceRemoveConfirm": "Remove {name} from pi-gui? This will not delete any files.",
+  "threads.workspaceRemoveConfirm": "Remove {name} from pi2? This will not delete any files.",
   "threads.worktreeRemoveConfirm":
     "Remove worktree {name}? This removes the git worktree from disk.",
   "threads.customizeSidebar": "Customize Sidebar",
@@ -401,13 +401,13 @@ export const en = {
   "app.foldersBody":
     "Add project folders, group sessions under them, and jump between threads from the sidebar.",
   "app.schemaSkew":
-    "This session was written by a newer version of pi — some content may not display. Update pi-gui (or open it with the pi CLI) to see everything.",
+    "This session was written by a newer version of pi — some content may not display. Update pi2 (or open it with the pi CLI) to see everything.",
   "app.schemaSkew.dismissLabel": "Dismiss notice",
   "app.schemaSkew.dismiss": "Dismiss",
   "app.checkoutUnavailable": "This file checkout is unavailable.",
   "app.retry": "Retry",
   "app.retrying": "Retrying…",
-  "app.relaunch": "Relaunch pi-gui",
+  "app.relaunch": "Relaunch pi2",
   "app.toggleSidePanel": "Toggle side panel",
   "app.showSidePanel": "Show side panel",
   "app.hideSidePanel": "Hide side panel",
@@ -436,7 +436,7 @@ export const en = {
   "scheduled.empty.activeTitle": "No active scheduled tasks",
   "scheduled.empty.title": "No scheduled tasks",
   "scheduled.empty.activeBody":
-    "Scheduled tasks run on this device while pi-gui is open. They do not run in the cloud or after you quit.",
+    "Scheduled tasks run on this device while pi2 is open. They do not run in the cloud or after you quit.",
   "scheduled.empty.body": "Create a task manually or ask pi to set one up.",
   "scheduled.actions": "Actions for {title}",
   "scheduled.resume": "Resume",
@@ -563,7 +563,7 @@ export const en = {
   "extensions.group.workspace": "Workspace",
   "extensions.group.user": "User",
   "extensions.group.session": "This session",
-  "extensions.group.piGuiTools": "pi-gui tools",
+  "extensions.group.piGuiTools": "pi2 tools",
   "extensions.group.piAddons": "Built into pi",
   "extensions.session.hideStatus": "Hide extension status",
   "extensions.session.hideUntilChanges": "Hide until the extension changes it",
