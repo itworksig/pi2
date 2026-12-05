@@ -178,6 +178,9 @@ importers:
       brace-expansion:
         specifier: ^5.0.12
         version: 5.0.12
+      builder-util-runtime:
+        specifier: 9.7.0
+        version: 9.7.0
       chalk:
         specifier: ^6.0.0
         version: 6.0.0
