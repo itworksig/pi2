@@ -67,8 +67,10 @@ jobs:
         run: |
           pnpm --filter @pi-gui/desktop run build
           pnpm --filter @pi-gui/desktop exec electron-builder --mac --universal --publish never -c.mac.notarize=false -c.mac.identity=null -c.dmg.sign=false
-          lipo -verify_arch arm64 x86_64 apps/desktop/release/mac-universal/pi2.app/Contents/MacOS/pi2
-          lipo -verify_arch arm64 x86_64 apps/desktop/release/mac-universal/pi2.app/Contents/MacOS/pi-gui-notification-status-helper
+          for arch in arm64 x86_64; do
+            lipo apps/desktop/release/mac-universal/pi2.app/Contents/MacOS/pi2 -verify_arch "$arch"
+            lipo apps/desktop/release/mac-universal/pi2.app/Contents/MacOS/pi-gui-notification-status-helper -verify_arch "$arch"
+          done
           pnpm --dir apps/desktop run verify:packaged-runtime-deps
           pnpm --filter @pi-gui/desktop run test:prod:packaged-existing
       - name: Package Linux deb and tarball

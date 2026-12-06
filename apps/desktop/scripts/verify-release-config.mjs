@@ -271,7 +271,8 @@ function validateReleaseWorkflow(workflow) {
   const mac = runText(stepNamed(build, "Package macOS Universal"));
   assert(
     mac.includes("--universal") &&
-      mac.includes("lipo -verify_arch arm64 x86_64") &&
+      mac.includes("for arch in arm64 x86_64") &&
+      mac.includes('-verify_arch "$arch"') &&
       mac.includes("test:prod:packaged-existing"),
     "macOS must verify universal binaries and packaged launch",
   );
