@@ -9,6 +9,8 @@ import { assertWorkflowActionPolicy, isAction } from "../../../scripts/workflow-
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoDir = path.resolve(scriptDir, "..", "..", "..");
 const linuxPackageCommand = "node scripts/run-electron-builder.mjs --linux --publish never";
+const linuxArm64PackageCommand =
+  "node scripts/run-electron-builder.mjs --linux --arm64 --publish never";
 const linuxDependencies = [
   "libgtk-3-0 | libgtk-3-0t64",
   "libnotify4",
@@ -57,7 +59,14 @@ function validateCiWorkflow(workflow) {
   );
 
   const linuxJob = workflow.jobs?.["desktop-package-linux"];
-  assert(linuxJob?.["runs-on"] === "ubuntu-latest", "Linux package CI must run on Ubuntu");
+  assert(
+    JSON.stringify(linuxJob?.strategy?.matrix?.include) ===
+      JSON.stringify([
+        { os: "ubuntu-24.04", platform: "linux" },
+        { os: "ubuntu-24.04-arm", platform: "linux-arm64" },
+      ]),
+    "Linux CI must validate AMD64 and ARM64 on native runners",
+  );
   assert(
     runText(stepNamed(linuxJob, "Verify Linux package configuration")).includes(
       "verify:release-config",
@@ -65,8 +74,8 @@ function validateCiWorkflow(workflow) {
     "Linux package CI must validate release configuration before packaging",
   );
   assert(
-    runText(stepNamed(linuxJob, "Package Linux AppImage and deb")).includes("run package:linux"),
-    "Linux package CI must build the configured AppImage and deb targets",
+    runText(stepNamed(linuxJob, "Package Linux deb and tarball")).includes("run package:linux"),
+    "Linux package CI must build the configured deb and tarball targets",
   );
   assert(
     runText(stepNamed(linuxJob, "Verify Linux packages")).includes("verify-linux-release.sh") &&
@@ -121,6 +130,14 @@ function validateCiWorkflow(workflow) {
 }
 
 function validateBuilderConfig(config, desktopPackage, afterRemoveSource) {
+  assert(
+    JSON.stringify(config.mac?.target) ===
+      JSON.stringify([
+        { target: "dmg", arch: "universal" },
+        { target: "zip", arch: "universal" },
+      ]),
+    "macOS must produce Universal DMG and ZIP",
+  );
   assert(config.mac?.notarize === true, "electron-builder must notarize the macOS app");
   assert(
     config.dmg?.sign === true,
@@ -153,7 +170,11 @@ function validateBuilderConfig(config, desktopPackage, afterRemoveSource) {
   );
   assert(
     desktopPackage.scripts?.["package:linux"]?.includes(linuxPackageCommand),
-    "pnpm Linux packaging must build AppImage and deb for x64",
+    "pnpm Linux packaging must build deb and tarball",
+  );
+  assert(
+    desktopPackage.scripts?.["package:linux-arm64"]?.includes(linuxArm64PackageCommand),
+    "pnpm Linux arm64 packaging must build deb and tarball",
   );
   assert(
     desktopPackage.scripts?.["package:linux:dir"]?.includes(
@@ -177,12 +198,8 @@ function validateBuilderConfig(config, desktopPackage, afterRemoveSource) {
     "Linux package synopsis must remain explicit",
   );
   assert(
-    JSON.stringify(config.linux?.target) ===
-      JSON.stringify([
-        { target: "AppImage", arch: ["x64"] },
-        { target: "deb", arch: ["x64"] },
-      ]),
-    "Linux packaging must produce x64 AppImage and deb targets",
+    JSON.stringify(config.linux?.target) === JSON.stringify(["deb", "tar.gz"]),
+    "Linux packaging must produce deb and tar.gz targets",
   );
 
   assert(
@@ -230,367 +247,61 @@ function validateGithubDownloadRetry(retrySource, packageWindowsSource, runElect
   );
 }
 
-function validateBuildJob(job, platform) {
-  const upload = stepNamed(job, `Upload immutable ${platform} candidate`);
-  assert(isAction(upload.uses, "actions/upload-artifact"), `${platform} must use upload-artifact`);
+function validateReleaseWorkflow(workflow) {
+  assert(workflow.permissions?.contents === "read", "Release defaults must be read-only");
+  const preflight = workflow.jobs?.["release-preflight"];
   assert(
-    upload.with?.["if-no-files-found"] === "error",
-    `${platform} candidate upload must fail when files are missing`,
-  );
-  assert(upload.with?.overwrite !== true, `${platform} candidate upload must remain immutable`);
-
-  const stage = stepNamed(job, `Stage validated ${platform} artifacts`);
-  assert(
-    runText(stage).includes("release-artifacts.mjs stage"),
-    `${platform} candidate must be staged through the release manifest helper`,
-  );
-}
-
-/** The lean fork ships one macOS DMG job that also attaches the artifact to a tag release. */
-function validateDmgWorkflow(workflow) {
-  const job = workflow.jobs?.["build-dmg"];
-  assert(job, "DMG workflow must define a build-dmg job");
-  const uses = (job.steps ?? []).map((step) => step.uses).filter(Boolean);
-  assert(uses.includes("actions/upload-artifact@v7"), "DMG workflow must upload the built DMG");
-  assert(
-    uses.includes("softprops/action-gh-release@v3"),
-    "DMG workflow must attach the DMG to a release",
-  );
-  assert(
-    workflow.permissions?.contents === "write",
-    "DMG workflow needs contents: write to attach a release",
-  );
-}
-
-function validateWorkflow(workflow, finalizerSource, linuxVerifierSource, windowsVerifierSource) {
-  const jobs = workflow.jobs ?? {};
-  const releasePreflight = jobs["release-preflight"];
-  const versionCheck = stepNamed(releasePreflight, "Verify release tag and product versions");
-  assert(
-    runText(versionCheck).includes("verify-release-version.mjs") &&
-      runText(versionCheck).includes('--tag "$GITHUB_REF_NAME"'),
-    "Release preflight must require the exact tag across product package versions",
-  );
-  for (const jobName of ["build-macos", "build-linux", "build-windows"]) {
-    assert(
-      jobs[jobName]?.needs === "release-preflight",
-      `${jobName} must wait for release version preflight`,
-    );
-  }
-
-  const releaseSteps = Object.entries(jobs).flatMap(([jobName, job]) =>
-    (job.steps ?? [])
-      .filter(({ uses }) => isAction(uses, "softprops/action-gh-release"))
-      .map((step) => ({ jobName, step })),
-  );
-  assert(releaseSteps.length === 1, "Release workflow must have exactly one GitHub release action");
-  assert(
-    releaseSteps[0].jobName === "stage-draft",
-    "Only the draft staging job may upload release assets",
-  );
-  assert(workflow.permissions?.contents === "read", "Release workflow must default to read access");
-
-  validateBuildJob(jobs["build-macos"], "macOS");
-  validateBuildJob(jobs["build-linux"], "Linux");
-  validateBuildJob(jobs["build-windows"], "Windows");
-
-  const macFinalize = stepNamed(jobs["build-macos"], "Notarize and verify final macOS artifacts");
-  const macRefresh = stepNamed(jobs["build-macos"], "Refresh update metadata from final DMG");
-  const macStage = stepNamed(jobs["build-macos"], "Stage validated macOS artifacts");
-  assert(
-    runText(macFinalize).includes("finalize-macos-release.sh"),
-    "macOS build must run final DMG notarization and trust validation",
-  );
-  assert(macFinalize["continue-on-error"] !== true, "Final macOS validation must be fatal");
-  for (const command of [
-    "set -euo pipefail",
-    "notarytool submit",
-    "stapler staple",
-    "stapler validate",
-    "spctl --assess --type open",
-  ]) {
-    assert(finalizerSource.includes(command), `macOS finalizer must contain: ${command}`);
-  }
-  assert(
-    runText(macRefresh).includes("refresh-macos-update-metadata.mjs"),
-    "macOS build must regenerate update metadata from the stapled DMG",
-  );
-  assert(
-    jobs["build-macos"].steps.indexOf(macFinalize) <
-      jobs["build-macos"].steps.indexOf(macRefresh) &&
-      jobs["build-macos"].steps.indexOf(macRefresh) < jobs["build-macos"].steps.indexOf(macStage),
-    "macOS metadata refresh must run after stapling and before artifact staging",
-  );
-
-  const linuxJob = jobs["build-linux"];
-  const linuxPackage = stepNamed(linuxJob, "Package Linux AppImage and deb");
-  assert(
-    runText(linuxPackage).includes("run-electron-builder.mjs") &&
-      runText(linuxPackage).includes("--linux") &&
-      !runText(linuxPackage).includes("--linux AppImage") &&
-      !runText(linuxPackage).includes("--x64"),
-    "Linux release packaging must use the validated target and architecture configuration",
-  );
-  const linuxBuildVerification = stepNamed(linuxJob, "Verify Linux packages");
-  assert(
-    runText(linuxBuildVerification).includes("verify-linux-release.sh") &&
-      runText(linuxBuildVerification).includes("--install"),
-    "Linux build must natively validate both packages and the install lifecycle",
-  );
-  const linuxStage = stepNamed(linuxJob, "Stage validated Linux artifacts");
-  assert(
-    linuxJob.steps.indexOf(linuxBuildVerification) < linuxJob.steps.indexOf(linuxStage),
-    "Linux release validation must complete before candidate staging",
-  );
-  const linuxProofUpload = stepNamed(linuxJob, "Upload Linux package proof");
-  assert(
-    isAction(linuxProofUpload.uses, "actions/upload-artifact") &&
-      linuxProofUpload.with?.path === "apps/desktop/release-proof/linux-build/" &&
-      Number(linuxProofUpload.with?.["retention-days"]) >= 14,
-    "Linux release build must retain native package proof for at least 14 days",
-  );
-  assert(
-    !String(linuxProofUpload.with?.name).startsWith("release-"),
-    "Linux proof artifacts must not match the immutable release candidate download pattern",
-  );
-  for (const marker of [
-    "--appimage-extract",
-    '"$extracted/AppRun"',
-    '"$extracted/pi-gui"',
-    "resources/app.asar",
-    "dpkg-deb --info",
-    "dpkg-deb --contents",
-    "dpkg-deb --control",
-    "dpkg-deb --raw-extract",
-    "ELECTRON_RUN_AS_NODE=1",
-    "native-node-pty-runtime.txt",
-    "chrome-sandbox-owner-mode.txt",
-    "xvfb-run",
-    "apt-get install -y",
-    "apt-get purge -y",
-    "desktop-file-utils",
-    "xauth",
-    "xvfb",
-  ]) {
-    assert(linuxVerifierSource.includes(marker), `Linux package verifier must contain: ${marker}`);
-  }
-
-  const windowsJob = jobs["build-windows"];
-  const packageStep = stepNamed(windowsJob, "Package Windows");
-  assert(
-    !JSON.stringify(windowsJob).includes("WINDOWS_CSC_"),
-    "Unsigned Windows releases must not depend on signing secrets",
-  );
-  assert(
-    runText(packageStep).includes("package-windows.mjs"),
-    "Windows release must use the canonical packaging command",
-  );
-  const windowsBuildVerification = stepNamed(
-    windowsJob,
-    "Verify Windows packages and architecture",
-  );
-  assert(
-    runText(windowsBuildVerification).includes("-SmokePackages"),
-    "Windows build must smoke-test both downloadable packages",
-  );
-  for (const marker of [
-    "Assert-ArtifactFile $setup",
-    "Assert-ArtifactFile $portable",
-    "Start-Process `",
-    '"/S"',
-    '"t", $setup',
-    '"t", $portable',
-    '"x", "-y"',
-    '"app-*.7z"',
-    "Assert-X64Pe $installedApp",
-    "Assert-X64Pe $portableApp",
-  ]) {
-    assert(
-      windowsVerifierSource.includes(marker),
-      `Windows package verifier must contain: ${marker}`,
-    );
-  }
-
-  const stageDraft = jobs["stage-draft"];
-  assert(
-    JSON.stringify(stageDraft.needs) ===
-      JSON.stringify(["build-macos", "build-linux", "build-windows"]),
-    "Draft staging must wait for every platform candidate",
-  );
-  assert(
-    stageDraft.permissions?.contents === "write",
-    "Draft staging needs release write permission",
-  );
-
-  const steps = stageDraft.steps ?? [];
-  const candidateIndex = steps.findIndex(
-    ({ name }) => name === "Validate combined release candidate",
-  );
-  const stateCheck = stepNamed(stageDraft, "Check existing release state");
-  const stateCheckIndex = steps.indexOf(stateCheck);
-  const uploadIndex = steps.findIndex(({ uses }) => isAction(uses, "softprops/action-gh-release"));
-  assert(
-    candidateIndex >= 0 && candidateIndex < stateCheckIndex && stateCheckIndex < uploadIndex,
-    "Candidate validation and fail-closed state lookup must precede draft upload",
-  );
-  assert(
-    runText(stateCheck).includes("github-release-state.mjs") &&
-      !runText(stateCheck).includes("gh release view"),
-    "Existing release lookup must use the fail-closed API state checker",
-  );
-
-  const release = releaseSteps[0].step;
-  assert(release.with?.draft === true, "Release assets must be uploaded to a draft");
-  assert(
-    release.with?.fail_on_unmatched_files === true,
-    "Draft upload must fail on unmatched artifact paths",
-  );
-
-  const draftVerifiers = [
-    ["verify-draft-macos", "Verify draft macOS trust"],
-    ["verify-draft-linux", "Verify draft Linux packages"],
-    ["verify-draft-windows", "Verify draft Windows packages"],
-  ];
-  for (const [jobName, trustStep] of draftVerifiers) {
-    const job = jobs[jobName];
-    assert(job?.needs === "stage-draft", `${jobName} must wait for draft staging`);
-    assert(
-      job.permissions?.contents === "write",
-      `${jobName} needs push access to read draft releases`,
-    );
-    assert(
-      runText(stepNamed(job, "Download draft release")).includes("gh release download"),
-      `${jobName} must download the draft release`,
-    );
-    assert(
-      runText(stepNamed(job, "Verify draft manifests and bytes")).includes("--platform all"),
-      `${jobName} must verify the complete draft byte set`,
-    );
-    stepNamed(job, trustStep);
-  }
-  assert(
-    runText(stepNamed(jobs["verify-draft-linux"], "Verify draft Linux packages")).includes(
-      "verify-linux-release.sh",
-    ) &&
-      runText(stepNamed(jobs["verify-draft-linux"], "Verify draft Linux packages")).includes(
-        "--install",
-      ),
-    "Downloaded draft Linux packages must be installed and validated",
-  );
-  assert(
-    runText(stepNamed(jobs["verify-draft-windows"], "Verify draft Windows packages")).includes(
-      "-SmokePackages",
+    runText(stepNamed(preflight, "Verify release tag and product versions")).includes(
+      '--tag "$GITHUB_REF_NAME"',
     ),
-    "Downloaded draft Windows packages must be installed and extracted",
+    "Tag must match product version",
   );
-
-  const publish = jobs.publish;
+  const build = workflow.jobs?.build;
+  assert(build?.needs === "release-preflight", "Builds must wait for preflight");
   assert(
-    JSON.stringify(publish.needs) ===
-      JSON.stringify(["verify-draft-macos", "verify-draft-linux", "verify-draft-windows"]),
-    "Final publication must wait for all native draft trust checks",
-  );
-  assert(
-    publish.environment === "release",
-    "Final publication must use the release environment gate",
-  );
-  assert(
-    publish.permissions?.contents === "write",
-    "Final publication needs release write permission",
-  );
-
-  const publishSteps = publish.steps ?? [];
-  const requireIndex = publishSteps.findIndex(({ name }) => name === "Require the validated draft");
-  const revalidateIndex = publishSteps.findIndex(
-    ({ name }) => name === "Revalidate draft bytes before publication",
-  );
-  const publishIndex = publishSteps.findIndex(({ name }) => name === "Publish validated draft");
-  const publishedVerifyIndex = publishSteps.findIndex(
-    ({ name }) => name === "Verify published release bytes",
-  );
-  assert(
-    requireIndex >= 0 &&
-      requireIndex < revalidateIndex &&
-      revalidateIndex < publishIndex &&
-      publishIndex < publishedVerifyIndex,
-    "Draft state, bytes, publication, and public-byte verification must remain ordered",
-  );
-  assert(
-    runText(publishSteps[requireIndex]).includes("github-release-state.mjs --require-draft"),
-    "Final publication must fail closed unless the validated draft still exists",
-  );
-  assert(
-    runText(publishSteps[revalidateIndex]).includes("--platform all"),
-    "Final publication must revalidate unchanged draft bytes",
-  );
-  assert(
-    runText(publishSteps[publishIndex]).includes("--draft=false"),
-    "Only the final gated job may publish the validated draft",
-  );
-  assert(
-    runText(publishSteps[publishedVerifyIndex]).includes("--platform all"),
-    "Published release bytes must be redownloaded and verified",
-  );
-
-  const draftClears = Object.entries(jobs).flatMap(([jobName, job]) =>
-    (job.steps ?? []).filter((step) => runText(step).includes("--draft=false")).map(() => jobName),
-  );
-  assert(
-    JSON.stringify(draftClears) === JSON.stringify(["publish"]),
-    "Exactly one final job may clear the draft flag",
-  );
-
-  const writeJobs = Object.entries(jobs)
-    .filter(([, job]) => job.permissions?.contents === "write")
-    .map(([jobName]) => jobName);
-  assert(
-    JSON.stringify(writeJobs) ===
-      JSON.stringify(["stage-draft", ...draftVerifiers.map(([jobName]) => jobName), "publish"]),
-    "Only draft staging, draft verification, and final publication may have release write permission",
-  );
-
-  const publishedVerifiers = [
-    ["verify-published-macos", "Verify published macOS trust"],
-    ["verify-published-linux", "Verify published Linux packages"],
-    ["verify-published-windows", "Verify published Windows packages"],
-  ];
-  for (const [jobName, trustStep] of publishedVerifiers) {
-    const job = jobs[jobName];
-    assert(job?.needs === "publish", `${jobName} must wait for publication`);
-    assert(
-      runText(stepNamed(job, "Download published release")).includes("gh release download"),
-      `${jobName} must redownload the published release`,
-    );
-    assert(
-      runText(stepNamed(job, "Verify published manifests and bytes")).includes("--platform all"),
-      `${jobName} must verify the complete published byte set`,
-    );
-    stepNamed(job, trustStep);
-  }
-  assert(
-    runText(stepNamed(jobs["verify-published-linux"], "Verify published Linux packages")).includes(
-      "verify-linux-release.sh",
-    ) &&
-      runText(
-        stepNamed(jobs["verify-published-linux"], "Verify published Linux packages"),
-      ).includes("--install"),
-    "Published Linux packages must be installed and validated",
-  );
-  assert(
-    runText(
-      stepNamed(jobs["verify-published-windows"], "Verify published Windows packages"),
-    ).includes("-SmokePackages"),
-    "Published Windows packages must be installed and extracted",
-  );
-
-  assert(
-    JSON.stringify(jobs["sync-homebrew"]?.needs) ===
+    JSON.stringify(build.strategy?.matrix?.include) ===
       JSON.stringify([
-        "verify-published-macos",
-        "verify-published-linux",
-        "verify-published-windows",
+        { platform: "macos", os: "macos-latest" },
+        { platform: "linux", os: "ubuntu-24.04" },
+        { platform: "linux-arm64", os: "ubuntu-24.04-arm" },
+        { platform: "windows", os: "windows-latest" },
       ]),
-    "Homebrew sync must wait for every post-publication native verification",
+    "Release must build all four native platform candidates",
+  );
+  const mac = runText(stepNamed(build, "Package macOS Universal"));
+  assert(
+    mac.includes("--universal") &&
+      mac.includes("lipo -verify_arch arm64 x86_64") &&
+      mac.includes("test:prod:packaged-existing"),
+    "macOS must verify universal binaries and packaged launch",
+  );
+  assert(
+    runText(stepNamed(build, "Verify Windows installers")).includes("-SmokePackages"),
+    "Windows must verify installers",
+  );
+  assert(
+    runText(stepNamed(build, "Package Linux deb and tarball")).includes(
+      "verify-linux-release.sh --install",
+    ),
+    "Linux must verify installation on each architecture",
+  );
+  assert(
+    runText(stepNamed(build, "Stage validated artifacts")).includes("release-artifacts.mjs stage"),
+    "Builds must stage validated manifests",
+  );
+  const publish = workflow.jobs?.publish;
+  assert(publish?.needs === "build", "Publication must wait for every build");
+  assert(
+    runText(stepNamed(publish, "Download and verify all platform candidates")).includes(
+      "--platform all",
+    ),
+    "Publication must verify the complete release",
+  );
+  const release = stepNamed(publish, "Publish complete release");
+  assert(
+    release.if === "startsWith(github.ref, 'refs/tags/')" &&
+      release.with?.fail_on_unmatched_files === true,
+    "Only tags may publish a complete file set",
   );
 }
 
@@ -598,9 +309,6 @@ const [
   builderConfig,
   ciWorkflow,
   workflow,
-  finalizerSource,
-  linuxVerifierSource,
-  windowsVerifierSource,
   desktopPackageSource,
   afterRemoveSource,
   retrySource,
@@ -610,9 +318,6 @@ const [
   parseYaml("apps/desktop/electron-builder.yml"),
   parseYaml(".github/workflows/ci.yml"),
   parseYaml(".github/workflows/dmg.yml"),
-  readFile(path.join(scriptDir, "finalize-macos-release.sh"), "utf8"),
-  readFile(path.join(scriptDir, "verify-linux-release.sh"), "utf8"),
-  readFile(path.join(scriptDir, "verify-windows-release.ps1"), "utf8"),
   readFile(path.join(scriptDir, "..", "package.json"), "utf8"),
   readFile(path.join(scriptDir, "..", "resources", "linux", "after-remove.sh"), "utf8"),
   readFile(path.join(scriptDir, "github-download-retry.mjs"), "utf8"),
@@ -624,6 +329,6 @@ await assertWorkflowActionPolicy(repoDir);
 await validateConfiguration(builderConfig, new DebugLogger(false));
 validateBuilderConfig(builderConfig, JSON.parse(desktopPackageSource), afterRemoveSource);
 validateCiWorkflow(ciWorkflow);
-validateDmgWorkflow(workflow);
+validateReleaseWorkflow(workflow);
 validateGithubDownloadRetry(retrySource, packageWindowsSource, runElectronBuilderSource);
 console.log("Release package and workflow configuration are valid.");

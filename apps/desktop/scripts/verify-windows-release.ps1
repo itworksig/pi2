@@ -61,8 +61,8 @@ function Invoke-SevenZip([string]$SevenZip, [string[]]$Arguments) {
   }
 }
 
-$setup = Join-Path $ReleaseDir "pi-gui-$Version-x64-setup.exe"
-$portable = Join-Path $ReleaseDir "pi-gui-$Version-x64-portable.exe"
+$setup = Join-Path $ReleaseDir "pi2-$Version-x64-setup.exe"
+$portable = Join-Path $ReleaseDir "pi2-$Version-x64-portable.exe"
 Assert-ArtifactFile $setup
 Assert-ArtifactFile $portable
 

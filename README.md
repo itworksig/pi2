@@ -30,9 +30,18 @@ pi2 是 [`@earendil-works/pi-coding-agent`](https://www.npmjs.com/package/@earen
 
 前往 [Releases](https://github.com/itworksig/pi2/releases) 下载对应平台的安装包：
 
-- **macOS**：打开 `.dmg`，将 `pi2.app` 拖入「应用程序」。
-- **Linux**：为 `.AppImage` 添加可执行权限后运行，或安装 `.deb`。
-- **Windows**：运行安装程序 `.exe`，或使用便携版。
+当前版本：**1.1.1**。
+
+| 平台    | 架构                             | 下载文件                                                 |
+| ------- | -------------------------------- | -------------------------------------------------------- |
+| macOS   | Universal：Apple Silicon + Intel | `pi2-1.1.1-universal.dmg` / `.zip`                       |
+| Linux   | AMD64（x64）                     | `pi2_1.1.1_amd64.deb` / `pi2-1.1.1-x64.tar.gz`           |
+| Linux   | ARM64                            | `pi2_1.1.1_arm64.deb` / `pi2-1.1.1-arm64.tar.gz`         |
+| Windows | x64                              | `pi2-1.1.1-x64-setup.exe` / `pi2-1.1.1-x64-portable.exe` |
+
+- **macOS**：打开 `.dmg`，将 `pi2.app` 拖入「应用程序」。当前构建未签名、未公证，首次打开可能需要在「系统设置 → 隐私与安全性」中允许打开。
+- **Linux**：使用 `sudo apt install ./pi2_1.1.1_amd64.deb` 安装（ARM64 请替换文件名）；或解压 `.tar.gz` 后运行其中的 `pi-gui`。Linux 暂不提供 AppImage，升级需下载并安装新版。
+- **Windows**：运行 `-setup.exe` 安装，或直接运行 `-portable.exe`。当前构建未签名，首次运行可能出现 SmartScreen 提示。
 
 ## 快速开始
 
@@ -80,7 +89,7 @@ pnpm --filter @pi-gui/desktop run package
 
 桌面端端到端测试由 Playwright 驱动真实 Electron，并按 lane 划分：`pnpm test` 运行 `core`，`pnpm --filter @pi-gui/desktop run test:e2e:all` 运行 core + live + native。各 lane 与打包流程见 [`apps/desktop/README.md`](./apps/desktop/README.md)。
 
-发布：推送 `v*` 标签会触发 **Build DMG** 工作流，构建 macOS 安装包并附加到对应的 GitHub Release；也可在 Actions 中手动触发。
+发布：同步更新根目录和桌面端 `package.json` 的版本号，推送匹配的标签（如 `v1.1.1`）会触发 **Build Release** 工作流。它在原生 runner 上构建 macOS Universal、Linux AMD64/ARM64 和 Windows x64，验证安装包及产物校验和，全部成功后统一发布到 GitHub Release。手动触发只生成 Actions 下载产物，不创建 Release。
 
 ## 目录结构
 

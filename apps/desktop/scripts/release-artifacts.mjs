@@ -5,9 +5,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseDocument } from "yaml";
 
-const PRODUCT_NAME = "pi-gui";
+const PRODUCT_NAME = "pi2";
 const SCHEMA_VERSION = 1;
-const PLATFORMS = ["macos", "linux", "windows"];
+const PLATFORMS = ["macos", "linux", "linux-arm64", "windows"];
 
 function platformSpec(platform, version) {
   const base = `${PRODUCT_NAME}-${version}`;
@@ -16,28 +16,29 @@ function platformSpec(platform, version) {
       return {
         manifestName: "release-manifest-macos.json",
         updateManifest: "latest-mac.yml",
-        primaryUpdateAsset: `${base}-arm64.zip`,
-        updateAssets: [`${base}-arm64.zip`, `${base}-arm64.dmg`],
+        primaryUpdateAsset: `${base}-universal.zip`,
+        updateAssets: [`${base}-universal.zip`, `${base}-universal.dmg`],
         files: [
-          { name: `${base}-arm64.dmg`, role: "dmg" },
-          { name: `${base}-arm64.dmg.blockmap`, role: "dmg-blockmap" },
-          { name: `${base}-arm64.zip`, role: "update-archive" },
-          { name: `${base}-arm64.zip.blockmap`, role: "update-blockmap" },
+          { name: `${base}-universal.dmg`, role: "dmg" },
+          { name: `${base}-universal.dmg.blockmap`, role: "dmg-blockmap" },
+          { name: `${base}-universal.zip`, role: "update-archive" },
+          { name: `${base}-universal.zip.blockmap`, role: "update-blockmap" },
           { name: "latest-mac.yml", role: "update-manifest" },
         ],
       };
     case "linux":
+    case "linux-arm64": {
+      const arch = platform === "linux" ? "x64" : "arm64";
+      const debArch = platform === "linux" ? "amd64" : "arm64";
       return {
-        manifestName: "release-manifest-linux.json",
-        updateManifest: "latest-linux.yml",
-        primaryUpdateAsset: `${base}-x86_64.AppImage`,
-        updateAssets: [`${base}-x86_64.AppImage`, `${PRODUCT_NAME}_${version}_amd64.deb`],
+        manifestName: `release-manifest-${platform}.json`,
+        updateManifest: null,
         files: [
-          { name: `${base}-x86_64.AppImage`, role: "appimage" },
-          { name: `${PRODUCT_NAME}_${version}_amd64.deb`, role: "debian-package" },
-          { name: "latest-linux.yml", role: "update-manifest" },
+          { name: `${base}-${arch}.tar.gz`, role: "tarball" },
+          { name: `${PRODUCT_NAME}_${version}_${debArch}.deb`, role: "debian-package" },
         ],
       };
+    }
     case "windows":
       return {
         manifestName: "release-manifest-windows.json",
@@ -85,8 +86,8 @@ async function assertRegularFile(filePath) {
   } catch {
     throw new Error(`Missing release artifact: ${filePath}`);
   }
-  if (!fileStat.isFile()) {
-    throw new Error(`Release artifact is not a regular file: ${filePath}`);
+  if (!fileStat.isFile() || fileStat.size === 0) {
+    throw new Error(`Release artifact is empty or not a regular file: ${filePath}`);
   }
 }
 
@@ -117,6 +118,7 @@ function assertFileName(value, field, manifestPath) {
 
 async function verifyUpdateManifest(inputDir, platform, version) {
   const spec = platformSpec(platform, version);
+  if (!spec.updateManifest) return;
   const manifestPath = path.join(inputDir, spec.updateManifest);
   const manifest = parseUpdateManifest(await readFile(manifestPath, "utf8"), manifestPath);
 
@@ -163,15 +165,9 @@ async function verifyUpdateManifest(inputDir, platform, version) {
             `${spec.updateManifest} blockmap size mismatch for ${entry.url}: expected ${blockmap.size}, got ${String(entry.blockMapSize)}`,
           );
         }
-      } else if (
-        platform !== "linux" ||
-        entry.url !== spec.primaryUpdateAsset ||
-        !Number.isSafeInteger(entry.blockMapSize) ||
-        entry.blockMapSize <= 0 ||
-        entry.blockMapSize > digest.size
-      ) {
+      } else {
         throw new Error(
-          `${spec.updateManifest} has an invalid embedded blockmap size for ${entry.url}`,
+          `${spec.updateManifest} references an unexpected blockmap for ${entry.url}`,
         );
       }
     }

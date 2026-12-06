@@ -33,11 +33,23 @@ Run the built app locally without packaging:
 pnpm --filter @pi-gui/desktop preview
 ```
 
-Package a Linux AppImage locally:
+Package Linux deb and tar.gz archives for the host architecture (AMD64 or ARM64):
 
 ```bash
 pnpm --filter @pi-gui/desktop run package:linux
 ```
+
+Linux ARM64 releases run on `ubuntu-24.04-arm`, so native modules are built and tested on ARM64. Use `package:linux-arm64` on an ARM64 Linux host to select the architecture explicitly.
+
+Package a macOS Universal DMG and ZIP (Apple Silicon + Intel):
+
+```bash
+pnpm --filter @pi-gui/desktop run package
+```
+
+To verify an existing package without rebuilding it, run `PI_APP_TEST_RELEASE_DIR=/absolute/path/to/release pnpm --filter @pi-gui/desktop run test:prod:packaged-existing`; this exercises startup and the integrated terminal.
+
+The Swift notification helper is universal too. Local packaging expects signing/notarization credentials. The **Build Release** workflow overrides signing and notarization for unsigned public builds, verifies both Mach-O architectures and launches the packaged app with Playwright.
 
 Package Windows installers locally:
 
@@ -185,3 +197,11 @@ That spec launches the app in development mode, edits isolated probe modules for
 - `tests/production`: opt-in higher-fidelity smokes kept out of the default lane globs
 
 Future agents should start by reading this file, `apps/desktop/tests/AGENTS.md`, and the scripts in `apps/desktop/package.json`.
+
+## Release 1.1.1
+
+`.github/workflows/dmg.yml` now runs **Build Release** for macOS Universal, Linux AMD64/ARM64, and Windows x64. Push `v1.1.1` after updating both product versions. Manual dispatch builds downloadable Actions artifacts without publishing a GitHub Release.
+
+Linux ships `.deb` and `.tar.gz`, not AppImage: the current AppImage tool bundle fails on hosted runners due to incompatible glibc libraries. Linux updates are manual. Both native Linux runners verify archive architecture, Debian metadata, install/upgrade, node-pty execution, launch under Xvfb, and removal. Windows verifies NSIS installation and portable extraction. macOS and Windows releases are unsigned; macOS is not notarized.
+
+Each build stages an exact file list with SHA-256/SHA-512 hashes. Publication waits for all four candidates and validates the combined file set, version and commit before uploading installers and updater metadata. macOS includes a Universal ZIP for updates; Windows uses the NSIS installer. Linux archives have integrity manifests but no automatic-update feed.

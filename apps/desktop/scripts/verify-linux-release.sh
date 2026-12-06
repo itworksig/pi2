@@ -25,10 +25,15 @@ if [[ "$#" -lt 2 || "$#" -gt 3 ]]; then
   exit 2
 fi
 
-if [[ "$(uname -s)" != "Linux" || "$(uname -m)" != "x86_64" ]]; then
-  echo "Linux release verification must run on native Linux x86_64." >&2
+if [[ "$(uname -s)" != "Linux" ]]; then
+  echo "Linux release verification must run on native Linux." >&2
   exit 1
 fi
+case "$(uname -m)" in
+  x86_64) arch=x64; deb_arch=amd64; elf_machine="Advanced Micro Devices X86-64" ;;
+  aarch64) arch=arm64; deb_arch=arm64; elf_machine="AArch64" ;;
+  *) echo "Unsupported Linux architecture" >&2; exit 1 ;;
+esac
 
 if $install_package && [[ "${CI:-}" != "true" ]]; then
   echo "Package install, upgrade, and removal verification is restricted to CI." >&2
@@ -41,8 +46,8 @@ proof_dir="${3:-$release_dir/linux-package-proof}"
 mkdir -p "$proof_dir"
 proof_dir="$(cd "$proof_dir" && pwd)"
 
-appimage="$release_dir/pi-gui-$version-x86_64.AppImage"
-deb="$release_dir/pi-gui_${version}_amd64.deb"
+deb="$release_dir/pi2_${version}_${deb_arch}.deb"
+tarball="$release_dir/pi2-${version}-${arch}.tar.gz"
 debian_version="$(normalize_debian_version "$version")"
 required_dependencies=(
   "libgtk-3-0 | libgtk-3-0t64"
@@ -57,13 +62,12 @@ required_dependencies=(
   libgbm1
 )
 
-for artifact in "$appimage" "$deb"; do
-  if [[ ! -s "$artifact" ]]; then
-    echo "Missing or empty Linux release artifact: $artifact" >&2
+for artifact in "$deb" "$tarball"; do
+  if [[ -z "$artifact" || ! -s "$artifact" ]]; then
+    echo "Missing or empty Linux release artifact: ${artifact:-<none>}" >&2
     exit 1
   fi
 done
-
 temporary_root="$(mktemp -d)"
 package_installed=false
 smoke_session=""
@@ -71,7 +75,7 @@ smoke_session=""
 # Prints the smoke session's live processes, plus any installed-app process that left it.
 smoke_processes() {
   ps -e -o pid=,sid=,stat=,args= | awk -v session="$smoke_session" '
-    $3 !~ /^Z/ && ($2 == session || $4 ~ /^\/(opt\/pi-gui\/|usr\/bin\/pi-gui$)/) { print $1 }
+    $3 !~ /^Z/ && ($2 == session || $4 ~ /^\/(opt\/pi2\/|usr\/bin\/pi-gui$)/) { print $1 }
   '
 }
 
@@ -136,32 +140,14 @@ install_test_tools() {
     2>&1 | tee "$proof_dir/install-test-tools.log"
 }
 
-verify_appimage() {
-  readelf -h "$appimage" | tee "$proof_dir/appimage-elf-header.txt"
-  grep -F "Advanced Micro Devices X86-64" "$proof_dir/appimage-elf-header.txt"
-  chmod +x "$appimage"
-
-  local extract_root="$temporary_root/appimage"
-  mkdir -p "$extract_root"
-  (
-    cd "$extract_root"
-    "$appimage" --appimage-extract >/dev/null
-  )
-
-  local extracted="$extract_root/squashfs-root"
-  for executable in "$extracted/AppRun" "$extracted/pi-gui"; do
-    if [[ ! -x "$executable" ]]; then
-      echo "AppImage is missing executable payload: $executable" >&2
-      exit 1
-    fi
-  done
-  if [[ ! -f "$extracted/resources/app.asar" ]]; then
-    echo "AppImage is missing resources/app.asar" >&2
-    exit 1
-  fi
-
-  readelf -h "$extracted/pi-gui" | tee "$proof_dir/appimage-app-elf-header.txt"
-  grep -F "Advanced Micro Devices X86-64" "$proof_dir/appimage-app-elf-header.txt"
+verify_tarball() {
+  local extracted="$temporary_root/tarball"
+  mkdir -p "$extracted"
+  tar -xzf "$tarball" -C "$extracted" --strip-components=1
+  test -x "$extracted/pi-gui"
+  test -f "$extracted/resources/app.asar"
+  readelf -h "$extracted/pi-gui" | tee "$proof_dir/tarball-elf-header.txt"
+  grep -F "$elf_machine" "$proof_dir/tarball-elf-header.txt"
 }
 
 verify_deb_archive() {
@@ -171,7 +157,7 @@ verify_deb_archive() {
 
   assert_control_field Package "pi-gui"
   assert_control_field Version "$debian_version"
-  assert_control_field Architecture "amd64"
+  assert_control_field Architecture "$deb_arch"
   assert_control_field Section "devel"
   assert_control_field Priority "optional"
   assert_control_field Maintainer "itworksig <itworksig@users.noreply.github.com>"
@@ -199,15 +185,15 @@ verify_deb_archive() {
   done
 
   local contents="$proof_dir/dpkg-contents.txt"
-  assert_contents "$contents" '\./opt/pi-gui/pi-gui$' "application executable"
-  assert_contents "$contents" '\./opt/pi-gui/chrome-sandbox$' "Chrome sandbox"
-  assert_contents "$contents" '\./opt/pi-gui/resources/app\.asar$' "app.asar"
-  assert_contents "$contents" '\./opt/pi-gui/resources/apparmor-profile$' "AppArmor profile"
+  assert_contents "$contents" '\./opt/pi2/pi-gui$' "application executable"
+  assert_contents "$contents" '\./opt/pi2/chrome-sandbox$' "Chrome sandbox"
+  assert_contents "$contents" '\./opt/pi2/resources/app\.asar$' "app.asar"
+  assert_contents "$contents" '\./opt/pi2/resources/apparmor-profile$' "AppArmor profile"
   assert_contents "$contents" '\./usr/share/applications/pi-gui\.desktop$' "desktop entry"
   assert_contents "$contents" '\./usr/share/icons/hicolor/[0-9]+x[0-9]+/apps/pi-gui\.png$' "desktop icon"
   assert_contents \
     "$contents" \
-    '\./opt/pi-gui/resources/app\.asar\.unpacked/node_modules/(\.pnpm/[^/]+/node_modules/)?node-pty/(build/Release|prebuilds/linux-x64)/pty\.node$' \
+    '\./opt/pi2/resources/app\.asar\.unpacked/node_modules/(\.pnpm/[^/]+/node_modules/)?node-pty/(build/Release|prebuilds/linux-(x64|arm64))/pty\.node$' \
     "native node-pty module"
 
   local control_dir="$temporary_root/control"
@@ -224,11 +210,11 @@ verify_deb_archive() {
       exit 1
     fi
   done
-  grep -F "update-alternatives --install '/usr/bin/pi-gui' 'pi-gui' '/opt/pi-gui/pi-gui' 100" "$postinst"
-  grep -F "chmod 4755 '/opt/pi-gui/chrome-sandbox'" "$postinst"
-  grep -F "chmod 0755 '/opt/pi-gui/chrome-sandbox'" "$postinst"
+  grep -F "update-alternatives --install '/usr/bin/pi-gui' 'pi-gui' '/opt/pi2/pi-gui' 100" "$postinst"
+  grep -F "chmod 4755 '/opt/pi2/chrome-sandbox'" "$postinst"
+  grep -F "chmod 0755 '/opt/pi2/chrome-sandbox'" "$postinst"
   grep -F "APPARMOR_PROFILE_TARGET='/etc/apparmor.d/pi-gui'" "$postinst"
-  grep -F "update-alternatives --remove 'pi-gui' '/opt/pi-gui/pi-gui'" "$postrm"
+  grep -F "update-alternatives --remove 'pi-gui' '/opt/pi2/pi-gui'" "$postrm"
   if grep -F "update-alternatives --remove 'pi-gui' '/usr/bin/pi-gui'" "$postrm"; then
     echo "Debian postrm uses the alternatives link instead of the registered target." >&2
     exit 1
@@ -236,15 +222,15 @@ verify_deb_archive() {
 
   local extracted="$temporary_root/deb-root"
   dpkg-deb --extract "$deb" "$extracted"
-  readelf -h "$extracted/opt/pi-gui/pi-gui" | tee "$proof_dir/deb-app-elf-header.txt"
-  grep -F "Advanced Micro Devices X86-64" "$proof_dir/deb-app-elf-header.txt"
+  readelf -h "$extracted/opt/pi2/pi-gui" | tee "$proof_dir/deb-app-elf-header.txt"
+  grep -F "$elf_machine" "$proof_dir/deb-app-elf-header.txt"
 
   mapfile -t native_modules < <(
-    find -L "$extracted/opt/pi-gui/resources/app.asar.unpacked/node_modules" \
+    find -L "$extracted/opt/pi2/resources/app.asar.unpacked/node_modules" \
       -type f \
       \( \
         -path '*/node-pty/build/Release/pty.node' -o \
-        -path '*/node-pty/prebuilds/linux-x64/pty.node' \
+        -path "*/node-pty/prebuilds/linux-${arch}/pty.node" \
       \) \
       -print
   )
@@ -255,7 +241,7 @@ verify_deb_archive() {
   : >"$proof_dir/native-node-pty-files.txt"
   for native_module in "${native_modules[@]}"; do
     file "$native_module" | tee -a "$proof_dir/native-node-pty-files.txt"
-    readelf -h "$native_module" | grep -F "Advanced Micro Devices X86-64" \
+    readelf -h "$native_module" | grep -F "$elf_machine" \
       | tee -a "$proof_dir/native-node-pty-files.txt"
   done
 
@@ -269,7 +255,7 @@ verify_install_upgrade_launch_remove() {
   fi
 
   local old_root="$temporary_root/old-package"
-  local old_deb="$temporary_root/pi-gui_0.0.0_amd64.deb"
+  local old_deb="$temporary_root/pi-gui_0.0.0_${deb_arch}.deb"
   dpkg-deb --raw-extract "$deb" "$old_root"
   sed -i 's/^Version: .*/Version: 0.0.0/' "$old_root/DEBIAN/control"
   dpkg-deb --build --root-owner-group "$old_root" "$old_deb" \
@@ -289,9 +275,9 @@ verify_install_upgrade_launch_remove() {
     2>&1 | tee "$proof_dir/desktop-file-validation.txt"
 
   for installed_path in \
-    /opt/pi-gui/pi-gui \
-    /opt/pi-gui/chrome-sandbox \
-    /opt/pi-gui/resources/app.asar \
+    /opt/pi2/pi-gui \
+    /opt/pi2/chrome-sandbox \
+    /opt/pi2/resources/app.asar \
     /usr/share/applications/pi-gui.desktop; do
     if [[ ! -e "$installed_path" ]]; then
       echo "Installed Debian package is missing: $installed_path" >&2
@@ -302,13 +288,13 @@ verify_install_upgrade_launch_remove() {
     echo "Installed Debian package is missing its desktop icon." >&2
     exit 1
   fi
-  if [[ "$(readlink -f /usr/bin/pi-gui)" != "/opt/pi-gui/pi-gui" ]]; then
+  if [[ "$(readlink -f /usr/bin/pi-gui)" != "/opt/pi2/pi-gui" ]]; then
     echo "/usr/bin/pi-gui does not resolve to the installed executable." >&2
     exit 1
   fi
 
   local sandbox_owner_mode
-  sandbox_owner_mode="$(stat -c '%u:%g %a' /opt/pi-gui/chrome-sandbox)"
+  sandbox_owner_mode="$(stat -c '%u:%g %a' /opt/pi2/chrome-sandbox)"
   printf '%s\n' "$sandbox_owner_mode" | tee "$proof_dir/chrome-sandbox-owner-mode.txt"
   case "$sandbox_owner_mode" in
     "0:0 755" | "0:0 4755") ;;
@@ -320,14 +306,14 @@ verify_install_upgrade_launch_remove() {
 
   local installed_node_pty
   installed_node_pty="$(
-    find -L /opt/pi-gui/resources/app.asar.unpacked/node_modules \
+    find -L /opt/pi2/resources/app.asar.unpacked/node_modules \
       -type d -path '*/node-pty' -print -quit
   )"
   if [[ -z "$installed_node_pty" ]]; then
     echo "Installed Debian package is missing the node-pty module directory." >&2
     exit 1
   fi
-  ELECTRON_RUN_AS_NODE=1 /opt/pi-gui/pi-gui -e '
+  ELECTRON_RUN_AS_NODE=1 /opt/pi2/pi-gui -e '
     const nodePty = require(process.argv[1]);
     const terminal = nodePty.spawn("/bin/sh", ["-c", "printf pi-gui-node-pty-ok"], {
       name: "xterm-color",
@@ -378,7 +364,7 @@ verify_install_upgrade_launch_remove() {
   package_installed=false
 
   for removed_path in \
-    /opt/pi-gui \
+    /opt/pi2 \
     /usr/bin/pi-gui \
     /etc/alternatives/pi-gui \
     /usr/share/applications/pi-gui.desktop \
@@ -435,12 +421,11 @@ if $install_package; then
   install_test_tools
 fi
 
-verify_appimage
+verify_tarball
 verify_deb_archive
 
 if $install_package; then
   verify_install_upgrade_launch_remove
 fi
 
-printf 'Verified Linux %s release artifacts:\n- %s\n- %s\n' \
-  "$version" "$appimage" "$deb" | tee "$proof_dir/summary.txt"
+printf 'Verified Linux %s %s release artifacts:\n- %s\n- %s\n' "$version" "$arch" "$deb" "$tarball" | tee "$proof_dir/summary.txt"

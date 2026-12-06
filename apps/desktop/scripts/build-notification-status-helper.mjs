@@ -22,8 +22,16 @@ if (process.platform !== "darwin") {
 
 await mkdir(outputDir, { recursive: true });
 for (const helper of helpers) {
-  await execFileAsync("xcrun", ["swiftc", helper.sourcePath, "-O", "-o", helper.outputPath], {
-    cwd: desktopDir,
-  });
+  const slices = [];
+  for (const arch of ["arm64", "x86_64"]) {
+    const output = `${helper.outputPath}-${arch}`;
+    await execFileAsync(
+      "xcrun",
+      ["swiftc", helper.sourcePath, "-target", `${arch}-apple-macos11.0`, "-O", "-o", output],
+      { cwd: desktopDir },
+    );
+    slices.push(output);
+  }
+  await execFileAsync("xcrun", ["lipo", "-create", ...slices, "-output", helper.outputPath]);
   console.log(`Built native helper at ${helper.outputPath}`);
 }

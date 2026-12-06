@@ -27,6 +27,8 @@ extraResources:
   - from: resources/icon.png
     to: icon.png
 
+beforePack: scripts/prepare-macos-package.mjs
+
 asar: true
 asarUnpack:
   - "**/*.node"
@@ -44,9 +46,12 @@ mac:
   notarize: true
   target:
     - target: dmg
-      arch: arm64
+      arch: universal
     - target: zip
-      arch: arm64
+      arch: universal
+  # These architecture-qualified prebuilds ship together in both input apps.
+  # Preserve them; the runtime selects the matching slice by process.arch.
+  x64ArchFiles: "**/{prebuilds,@esbuild}/darwin-{arm64,x64}/**"
   darkModeSupport: true
   extraFiles:
     - from: build/native/pi-gui-notification-status-helper
@@ -59,13 +64,11 @@ linux:
   vendor: pi-gui
   synopsis: Codex-style desktop app for the pi coding agent
   description: A native desktop interface for pi coding agent sessions, workspaces, and tools.
+  # AppImage's build tooling is broken on the hosted runners (its bundled
+  # libm requires a newer glibc than the runner ships), so ship deb + tarball.
   target:
-    - target: AppImage
-      arch:
-        - x64
-    - target: deb
-      arch:
-        - x64
+    - deb
+    - tar.gz
 
 deb:
   artifactName: ${productName}_${version}_${arch}.${ext}
@@ -102,9 +105,6 @@ nsis:
 
 portable:
   artifactName: ${productName}-${version}-${arch}-portable.${ext}
-
-toolsets:
-  appimage: "1.0.2"
 
 dmg:
   sign: true

@@ -140,7 +140,15 @@ jobs:
           if-no-files-found: error
 
   desktop-package-linux:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux
+          - os: ubuntu-24.04-arm
+            platform: linux-arm64
 
     steps:
       - uses: actions/checkout@v7
@@ -158,7 +166,7 @@ jobs:
       - name: Verify Linux package configuration
         run: pnpm verify:release-config
 
-      - name: Package Linux AppImage and deb
+      - name: Package Linux deb and tarball
         run: pnpm --filter @pi-gui/desktop run package:linux
 
       - name: Verify packaged runtime dependencies
@@ -177,7 +185,7 @@ jobs:
         run: |
           version="$(node -p "require('./apps/desktop/package.json').version")"
           node apps/desktop/scripts/release-artifacts.mjs stage \
-            --platform linux \
+            --platform ${{ matrix.platform }} \
             --version "$version" \
             --commit "$GITHUB_SHA" \
             --input apps/desktop/release \
@@ -186,7 +194,7 @@ jobs:
       - name: Upload immutable Linux CI candidate
         uses: actions/upload-artifact@v7
         with:
-          name: ci-release-linux-${{ github.sha }}
+          name: ci-release-${{ matrix.platform }}-${{ github.sha }}
           path: apps/desktop/release-candidate/
           if-no-files-found: error
           retention-days: 14
@@ -196,7 +204,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: ci-linux-package-proof-${{ github.sha }}
+          name: ci-${{ matrix.platform }}-package-proof-${{ github.sha }}
           path: apps/desktop/release-proof/linux/
           if-no-files-found: warn
           retention-days: 14

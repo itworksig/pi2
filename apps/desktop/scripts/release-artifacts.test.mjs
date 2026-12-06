@@ -14,28 +14,19 @@ function updateManifestName(platform) {
   if (platform === "macos") {
     return "latest-mac.yml";
   }
-  if (platform === "linux") {
-    return "latest-linux.yml";
-  }
   return "latest.yml";
 }
 
 function primaryUpdateAsset(platform) {
   if (platform === "macos") {
-    return `pi-gui-${VERSION}-arm64.zip`;
+    return `pi2-${VERSION}-universal.zip`;
   }
-  if (platform === "linux") {
-    return `pi-gui-${VERSION}-x86_64.AppImage`;
-  }
-  return `pi-gui-${VERSION}-x64-setup.exe`;
+  return `pi2-${VERSION}-x64-setup.exe`;
 }
 
 function updateAssets(platform) {
   if (platform === "macos") {
-    return [`pi-gui-${VERSION}-arm64.zip`, `pi-gui-${VERSION}-arm64.dmg`];
-  }
-  if (platform === "linux") {
-    return [`pi-gui-${VERSION}-x86_64.AppImage`, `pi-gui_${VERSION}_amd64.deb`];
+    return [`pi2-${VERSION}-universal.zip`, `pi2-${VERSION}-universal.dmg`];
   }
   return [primaryUpdateAsset(platform)];
 }
@@ -51,6 +42,8 @@ async function createFixture(root, platform, override = {}) {
     }
   }
 
+  if (platform.startsWith("linux")) return source;
+
   const files = [];
   for (const name of updateAssets(platform)) {
     const digest = await hashFile(path.join(source, name));
@@ -58,8 +51,6 @@ async function createFixture(root, platform, override = {}) {
     const blockmapName = `${name}.blockmap`;
     if (expectedFiles(platform, VERSION).includes(blockmapName)) {
       entry.blockMapSize = (await hashFile(path.join(source, blockmapName))).size;
-    } else if (name.endsWith(".AppImage")) {
-      entry.blockMapSize = Math.min(8, digest.size);
     }
     files.push(entry);
   }
@@ -85,11 +76,11 @@ async function stageFixture(root, platform, override) {
 }
 
 test("stages immutable platform manifests and verifies the combined candidate", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pi-gui-release-artifacts-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi2-release-artifacts-"));
   const combined = path.join(root, "combined");
   await mkdir(combined);
 
-  for (const platform of ["macos", "linux", "windows"]) {
+  for (const platform of ["macos", "linux", "linux-arm64", "windows"]) {
     const staged = await stageFixture(root, platform);
     await cp(staged, combined, { recursive: true });
   }
@@ -102,15 +93,15 @@ test("stages immutable platform manifests and verifies the combined candidate", 
   });
   assert.deepEqual(
     manifests.map(({ platform }) => platform),
-    ["macos", "linux", "windows"],
+    ["macos", "linux", "linux-arm64", "windows"],
   );
 });
 
 test("rejects bytes changed after the platform manifest was written", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pi-gui-release-tamper-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi2-release-tamper-"));
   const staged = await stageFixture(root, "windows");
   await writeFile(
-    path.join(staged, `pi-gui-${VERSION}-x64-setup.exe`),
+    path.join(staged, `pi2-${VERSION}-x64-setup.exe`),
     "changed after staging\n",
     "utf8",
   );
@@ -127,9 +118,9 @@ test("rejects bytes changed after the platform manifest was written", async () =
 });
 
 test("requires the Debian package when staging Linux artifacts", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pi-gui-release-linux-missing-deb-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi2-release-linux-missing-deb-"));
   const source = await createFixture(root, "linux");
-  await unlink(path.join(source, `pi-gui_${VERSION}_amd64.deb`));
+  await unlink(path.join(source, `pi2_${VERSION}_amd64.deb`));
 
   await assert.rejects(
     stageArtifacts({
@@ -143,34 +134,26 @@ test("requires the Debian package when staging Linux artifacts", async () => {
   );
 });
 
-test("requires latest-linux.yml to checksum the Debian package", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pi-gui-release-linux-manifest-"));
-  const source = await createFixture(root, "linux");
-  const manifestPath = path.join(source, "latest-linux.yml");
-  const manifest = parse(await readFile(manifestPath, "utf8"));
-  manifest.files = manifest.files.filter(({ url }) => !url.endsWith(".deb"));
-  await writeFile(manifestPath, stringify(manifest), "utf8");
-
+test("requires both ARM64 payloads when staging Linux artifacts", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi2-release-arm64-"));
+  const source = await createFixture(root, "linux-arm64");
+  await unlink(path.join(source, `pi2-${VERSION}-arm64.tar.gz`));
   await assert.rejects(
     stageArtifacts({
-      platform: "linux",
+      platform: "linux-arm64",
       version: VERSION,
       commit: COMMIT,
       inputDir: source,
       outputDir: path.join(root, "staged"),
     }),
-    /does not reference required payload .*\.deb/,
+    /Missing release artifact/,
   );
 });
 
 test("rejects Debian package bytes changed after Linux staging", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pi-gui-release-linux-tamper-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi2-release-linux-tamper-"));
   const staged = await stageFixture(root, "linux");
-  await writeFile(
-    path.join(staged, `pi-gui_${VERSION}_amd64.deb`),
-    "changed after staging\n",
-    "utf8",
-  );
+  await writeFile(path.join(staged, `pi2_${VERSION}_amd64.deb`), "changed after staging\n", "utf8");
 
   await assert.rejects(
     verifyArtifacts({
@@ -184,8 +167,8 @@ test("rejects Debian package bytes changed after Linux staging", async () => {
 });
 
 test("rejects latest.yml when it selects the portable executable", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pi-gui-release-portable-"));
-  const portable = `pi-gui-${VERSION}-x64-portable.exe`;
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi2-release-portable-"));
+  const portable = `pi2-${VERSION}-x64-portable.exe`;
   const source = await createFixture(root, "windows");
   const manifestPath = path.join(source, "latest.yml");
   const parsed = parse(await readFile(manifestPath, "utf8"));
@@ -208,10 +191,10 @@ test("rejects latest.yml when it selects the portable executable", async () => {
 });
 
 test("rejects undeclared files in the combined release candidate", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pi-gui-release-extra-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi2-release-extra-"));
   const combined = path.join(root, "combined");
   await mkdir(combined);
-  for (const platform of ["macos", "linux", "windows"]) {
+  for (const platform of ["macos", "linux", "linux-arm64", "windows"]) {
     await cp(await stageFixture(root, platform), combined, { recursive: true });
   }
   await writeFile(path.join(combined, "stale-installer.exe"), "stale\n", "utf8");
@@ -228,7 +211,7 @@ test("rejects undeclared files in the combined release candidate", async () => {
 });
 
 test("refreshes macOS metadata and blockmap from final DMG bytes", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pi-gui-release-final-dmg-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi2-release-final-dmg-"));
   const source = await createFixture(root, "macos");
   const manifestPath = path.join(source, "latest-mac.yml");
   const manifest = parse(await readFile(manifestPath, "utf8"));
@@ -252,4 +235,33 @@ test("refreshes macOS metadata and blockmap from final DMG bytes", async () => {
     inputDir: source,
     outputDir: path.join(root, "staged"),
   });
+});
+
+test("rejects an empty ARM64 package", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi2-release-empty-"));
+  const source = await createFixture(root, "linux-arm64");
+  await writeFile(path.join(source, `pi2_${VERSION}_arm64.deb`), "");
+  await assert.rejects(
+    stageArtifacts({
+      platform: "linux-arm64",
+      version: VERSION,
+      commit: COMMIT,
+      inputDir: source,
+      outputDir: path.join(root, "staged"),
+    }),
+    /empty or not a regular file/,
+  );
+});
+
+test("rejects a combined release missing ARM64", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi2-release-incomplete-"));
+  const combined = path.join(root, "combined");
+  await mkdir(combined);
+  for (const platform of ["macos", "linux", "windows"]) {
+    await cp(await stageFixture(root, platform), combined, { recursive: true });
+  }
+  await assert.rejects(
+    verifyArtifacts({ platform: "all", version: VERSION, commit: COMMIT, inputDir: combined }),
+    /Missing release artifact: .*release-manifest-linux-arm64.json/,
+  );
 });

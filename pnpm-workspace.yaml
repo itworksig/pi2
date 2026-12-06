@@ -2,6 +2,11 @@ packages:
   - apps/*
   - packages/*
 
+# Universal macOS packages need both optional native dependency slices.
+supportedArchitectures:
+  os: [current]
+  cpu: [x64, arm64]
+
 onlyBuiltDependencies:
   - electron
   - electron-winstaller
