@@ -249,6 +249,30 @@ contextBridge.exposeInMainWorld("piApp", {
   listEditors: () => ipcRenderer.invoke(desktopIpc.listEditors) as Promise<DesktopEditorList>,
   setPreferredEditor: (editorId: string) =>
     ipcRenderer.invoke(desktopIpc.setPreferredEditor, editorId) as Promise<DesktopEditorList>,
+  openWorkspaceFileDefault: (workspaceId: string, filePath: string) =>
+    ipcRenderer.invoke(desktopIpc.openWorkspaceFileDefault, workspaceId, filePath) as Promise<void>,
+  renameWorkspaceEntry: (workspaceId: string, filePath: string, nextName: string) =>
+    ipcRenderer.invoke(
+      desktopIpc.renameWorkspaceEntry,
+      workspaceId,
+      filePath,
+      nextName,
+    ) as Promise<void>,
+  deleteWorkspaceEntry: (workspaceId: string, filePath: string) =>
+    ipcRenderer.invoke(desktopIpc.deleteWorkspaceEntry, workspaceId, filePath) as Promise<void>,
+  createWorkspaceEntry: (
+    workspaceId: string,
+    parentPath: string,
+    name: string,
+    kind: "file" | "directory",
+  ) =>
+    ipcRenderer.invoke(
+      desktopIpc.createWorkspaceEntry,
+      workspaceId,
+      parentPath,
+      name,
+      kind,
+    ) as Promise<void>,
   openWorkspaceInEditor: (workspaceId: string, editorId: string) =>
     ipcRenderer.invoke(
       desktopIpc.openWorkspaceInEditor,

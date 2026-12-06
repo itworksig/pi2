@@ -1035,6 +1035,33 @@
   background: var(--overlay-hover);
 }
 
+.turn-changes__row {
+  display: flex;
+  align-items: center;
+}
+
+.turn-changes__row .turn-changes__file {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.turn-changes__open {
+  flex: none;
+  margin-right: 14px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted-strong);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.turn-changes__open:hover {
+  background: var(--overlay-hover);
+  color: var(--ink);
+}
+
 .turn-changes__file:focus-visible,
 .turn-changes__review:focus-visible {
   outline: 2px solid var(--accent);

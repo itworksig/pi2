@@ -9,6 +9,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CloseIcon, CopyIcon, WorktreeIcon } from "../../ui/icons";
 import { HighlightedLine } from "../../ui/highlighted-line";
+import { useTranslation } from "../../i18n";
 import { MAX_HIGHLIGHTED_LINES, extensionToLanguage } from "../../ui/syntax-highlight";
 import {
   breadcrumbSegments,
@@ -57,6 +58,7 @@ export function FileEditorPane({
   onActivate,
   onClose,
 }: FileEditorPaneProps) {
+  const { t } = useTranslation();
   const activePath = tabs.active;
   const lineMark = tabs.line;
   const [preview, setPreview] = useState<WorkspaceFilePreview | null>(null);
@@ -162,11 +164,11 @@ export function FileEditorPane({
                 type="button"
                 onClick={() => setSourceMode((current) => !current)}
               >
-                View source
+                {t("fileEditor.viewSource")}
               </button>
             ) : null}
             <button
-              aria-label="Copy file"
+              aria-label={t("fileEditor.copyFile")}
               className="icon-button"
               disabled={!preview || preview.binary || Boolean(viewerError)}
               type="button"
@@ -181,6 +183,7 @@ export function FileEditorPane({
               <CopyIcon />
             </button>
             <button
+              aria-label={t("fileEditor.reveal")}
               className="file-workbench__mode"
               disabled={!activePath}
               type="button"
@@ -190,7 +193,22 @@ export function FileEditorPane({
                 });
               }}
             >
-              Open
+              {t("fileEditor.reveal")}
+            </button>
+            <button
+              aria-label={t("fileEditor.openDefaultLabel")}
+              className="file-workbench__mode"
+              disabled={!activePath}
+              type="button"
+              onClick={() => {
+                void api
+                  .openWorkspaceFileDefault(workspace.id, activePath)
+                  .catch((error: unknown) => {
+                    setViewerError(error instanceof Error ? error.message : String(error));
+                  });
+              }}
+            >
+              {t("fileEditor.openDefault")}
             </button>
           </div>
         ) : null}

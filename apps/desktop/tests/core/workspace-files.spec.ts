@@ -176,3 +176,59 @@ test("Files previews images and video instead of showing them as binary", async 
     await harness.close();
   }
 });
+
+test("file tree context menu renames, creates and trashes entries", async () => {
+  test.setTimeout(60_000);
+  const userDataDir = await makeUserDataDir();
+  const workspacePath = await makeWorkspace("file-tree-ops-workspace");
+  await mkdir(join(workspacePath, "src"), { recursive: true });
+  await writeFile(join(workspacePath, "src", "app.ts"), "export const ready = true;\n", "utf8");
+
+  const harness = await launchDesktop(userDataDir, {
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+  try {
+    const window = await harness.firstWindow();
+    await createNamedThread(window, "File tree ops");
+    await selectSidePanel(window, "Files");
+    const tree = window.getByTestId("file-workbench-tree");
+    await tree.locator(".file-workbench__tree-row--dir", { hasText: "src" }).click();
+
+    // Rename src/app.ts -> src/main.ts.
+    await tree.locator('.file-workbench__tree-row--file[data-file-path="src/app.ts"]').click({
+      button: "right",
+    });
+    await window.getByTestId("file-explorer-menu").getByRole("button", { name: "Rename" }).click();
+    const renameInput = window.getByTestId("file-explorer-name-input");
+    await renameInput.fill("main.ts");
+    await renameInput.press("Enter");
+    await expect(
+      tree.locator('.file-workbench__tree-row--file[data-file-path="src/main.ts"]'),
+    ).toBeVisible();
+
+    // New file at the workspace root, from the toolbar button.
+    await window.getByRole("button", { name: "New file", exact: true }).click();
+    const createInput = window.getByTestId("file-explorer-name-input");
+    await createInput.fill("notes.md");
+    await createInput.press("Enter");
+    await expect(
+      tree.locator('.file-workbench__tree-row--file[data-file-path="notes.md"]'),
+    ).toBeVisible();
+
+    // Delete it (moved to the trash after the confirm).
+    await tree.locator('.file-workbench__tree-row--file[data-file-path="notes.md"]').click({
+      button: "right",
+    });
+    const accept = window.waitForEvent("dialog").then((dialog) => dialog.accept());
+    await Promise.all([
+      window.getByTestId("file-explorer-menu").getByRole("button", { name: "Delete" }).click(),
+      accept,
+    ]);
+    await expect(
+      tree.locator('.file-workbench__tree-row--file[data-file-path="notes.md"]'),
+    ).toHaveCount(0);
+  } finally {
+    await harness.close();
+  }
+});

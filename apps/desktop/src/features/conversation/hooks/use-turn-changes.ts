@@ -20,7 +20,7 @@ export function useTurnChanges({
   readonly api: PiDesktopApi | undefined;
   readonly target: SessionRef | null;
   readonly running: boolean;
-  readonly workbench: Pick<ReturnType<typeof useWorkbench>, "setChanges" | "openTool">;
+  readonly workbench: Pick<ReturnType<typeof useWorkbench>, "setChanges" | "openTool" | "openFile">;
 }) {
   const [loaded, setLoaded] = useState<{
     readonly target: SessionRef;
@@ -52,9 +52,15 @@ export function useTurnChanges({
     workbenchRef.current.openTool({ kind: "changes" });
   }, []);
 
+  // Opens the file itself in the Files tool, rather than its diff in Changes.
+  const openTurnFile = useCallback((turn: TurnChangeSummary, path: string) => {
+    workbenchRef.current.openFile({ workspaceId: turn.checkoutId, path }).catch(() => undefined);
+  }, []);
+
   return {
     turns: loaded && target && sameTarget(loaded.target, target) ? loaded.turns : NO_TURNS,
     openTurnChange,
+    openTurnFile,
   };
 }
 

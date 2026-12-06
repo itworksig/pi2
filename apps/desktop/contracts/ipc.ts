@@ -154,6 +154,10 @@ export const desktopIpc = {
   listEditors: "pi-gui:list-editors",
   setPreferredEditor: "pi-gui:set-preferred-editor",
   openWorkspaceInEditor: "pi-gui:open-workspace-in-editor",
+  openWorkspaceFileDefault: "pi-gui:open-workspace-file-default",
+  renameWorkspaceEntry: "pi-gui:rename-workspace-entry",
+  deleteWorkspaceEntry: "pi-gui:delete-workspace-entry",
+  createWorkspaceEntry: "pi-gui:create-workspace-entry",
   createWorktree: "pi-gui:create-worktree",
   removeWorktree: "pi-gui:remove-worktree",
   openSkillInFinder: "pi-gui:open-skill-in-finder",
@@ -771,6 +775,19 @@ export interface PiDesktopApi {
   listEditors(): Promise<DesktopEditorList>;
   setPreferredEditor(editorId: string): Promise<DesktopEditorList>;
   openWorkspaceInEditor(workspaceId: string, editorId: string): Promise<DesktopEditorList>;
+  /** Opens a workspace file with the OS default application. */
+  openWorkspaceFileDefault(workspaceId: string, filePath: string): Promise<void>;
+  /** Renames a file or folder in place (name only, no separators). */
+  renameWorkspaceEntry(workspaceId: string, filePath: string, nextName: string): Promise<void>;
+  /** Moves a file or folder to the OS trash. */
+  deleteWorkspaceEntry(workspaceId: string, filePath: string): Promise<void>;
+  /** Creates an empty file or a folder under a directory (root when blank). */
+  createWorkspaceEntry(
+    workspaceId: string,
+    parentPath: string,
+    name: string,
+    kind: "file" | "directory",
+  ): Promise<void>;
   createWorktree(input: CreateWorktreeInput): Promise<DesktopAppState>;
   removeWorktree(input: RemoveWorktreeInput): Promise<DesktopAppState>;
   openSkillInFinder(workspaceId: string, filePath: string): Promise<void>;

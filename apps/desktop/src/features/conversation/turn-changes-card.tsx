@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { TurnChangeSummary, TurnChangedFile } from "../../../contracts/review";
 import { FileDiffIcon } from "../../ui/icons";
+import { useTranslation } from "../../i18n";
 
 const COLLAPSED_FILE_COUNT = 5;
 
@@ -10,10 +11,14 @@ export type OpenTurnChange = (turn: TurnChangeSummary, path: string) => void;
 export function TurnChangesCard({
   turn,
   onOpen,
+  onOpenFile,
 }: {
   readonly turn: TurnChangeSummary;
   readonly onOpen?: OpenTurnChange;
+  /** Opens the file itself (a preview) instead of its diff. */
+  readonly onOpenFile?: OpenTurnChange;
 }) {
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const listRef = useRef<HTMLUListElement | null>(null);
   const { files } = turn;
@@ -56,7 +61,7 @@ export function TurnChangesCard({
       </header>
       <ul className="turn-changes__files" ref={listRef}>
         {shown.map((file) => (
-          <li key={file.path}>
+          <li key={file.path} className="turn-changes__row">
             <button
               type="button"
               className="turn-changes__file"
@@ -68,6 +73,16 @@ export function TurnChangesCard({
               <FilePath path={file.path} />
               <FileStats file={file} />
             </button>
+            {onOpenFile ? (
+              <button
+                type="button"
+                className="turn-changes__open"
+                aria-label={`${t("fileEditor.openDefault")} ${file.path}`}
+                onClick={() => onOpenFile(turn, file.path)}
+              >
+                {t("fileEditor.openDefault")}
+              </button>
+            ) : null}
           </li>
         ))}
         {hidden ? (

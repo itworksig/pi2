@@ -18,6 +18,8 @@ import {
 } from "../../contracts/ipc";
 import type { DesktopAppStore } from "../application/app-store";
 import type { AppUpdater } from "../platform/app-updater";
+import { createWorkspaceEntry, renameWorkspaceEntry } from "../platform/files/app-store-files";
+import { resolveExistingWorkspacePath } from "../platform/files/workspace-paths";
 import type { NotificationPermissionService } from "../platform/notification-permission";
 import type { EditorService } from "../platform/editors/editor-service";
 import type { TerminalService } from "../platform/terminal-service";
@@ -385,6 +387,60 @@ export function registerDesktopIpc({
       const workspacePath = requireWorkspacePath(event, rawWorkspaceId);
       const editorId = expectNonEmptyString(rawEditorId, "editorId");
       return capabilities.editors.open(workspacePath, editorId);
+    },
+  );
+  ipcMain.handle(
+    desktopIpc.openWorkspaceFileDefault,
+    async (event, rawWorkspaceId: unknown, rawFilePath: unknown) => {
+      const workspacePath = requireWorkspacePath(event, rawWorkspaceId);
+      const resolved = await resolveExistingWorkspacePath(
+        workspacePath,
+        expectNonEmptyString(rawFilePath, "filePath"),
+      );
+      await shell.openPath(resolved);
+    },
+  );
+  ipcMain.handle(
+    desktopIpc.renameWorkspaceEntry,
+    async (event, rawWorkspaceId: unknown, rawFilePath: unknown, rawName: unknown) => {
+      const workspacePath = requireWorkspacePath(event, rawWorkspaceId);
+      await renameWorkspaceEntry(
+        workspacePath,
+        expectNonEmptyString(rawFilePath, "filePath"),
+        expectNonEmptyString(rawName, "name"),
+      );
+    },
+  );
+  ipcMain.handle(
+    desktopIpc.deleteWorkspaceEntry,
+    async (event, rawWorkspaceId: unknown, rawFilePath: unknown) => {
+      const workspacePath = requireWorkspacePath(event, rawWorkspaceId);
+      const resolved = await resolveExistingWorkspacePath(
+        workspacePath,
+        expectNonEmptyString(rawFilePath, "filePath"),
+      );
+      await shell.trashItem(resolved);
+    },
+  );
+  ipcMain.handle(
+    desktopIpc.createWorkspaceEntry,
+    async (
+      event,
+      rawWorkspaceId: unknown,
+      rawParentPath: unknown,
+      rawName: unknown,
+      rawKind: unknown,
+    ) => {
+      const workspacePath = requireWorkspacePath(event, rawWorkspaceId);
+      if (rawKind !== "file" && rawKind !== "directory") {
+        throw new TypeError("kind must be file or directory");
+      }
+      await createWorkspaceEntry(
+        workspacePath,
+        expectString(rawParentPath, "parentPath"),
+        expectNonEmptyString(rawName, "name"),
+        rawKind,
+      );
     },
   );
   ipcMain.handle(desktopIpc.createWorktree, (event, rawInput: unknown) =>

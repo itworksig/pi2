@@ -1184,6 +1184,7 @@ export default function App() {
                     threadSearch={threadSearch}
                     onViewFileInDiff={handleViewFileInDiff}
                     onOpenTurnChange={turnChanges.openTurnChange}
+                    onOpenTurnFile={turnChanges.openTurnFile}
                     onOpenWorkspaceFileLine={handleOpenWorkspaceFileLine}
                     onExtensionAction={runExtensionCardAction}
                     extensionToolLabels={extensionToolLabels}

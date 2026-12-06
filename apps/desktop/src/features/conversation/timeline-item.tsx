@@ -49,6 +49,7 @@ export function TimelineItem({
   sourceMessageIndex,
   onForkFromMessage,
   onOpenTurnChange,
+  onOpenTurnFile,
   scheduledOrigin,
   workspacePath,
   onOpenWorkspaceFileLine,
@@ -63,6 +64,7 @@ export function TimelineItem({
   readonly sourceMessageIndex?: number;
   readonly onForkFromMessage?: (messageIndex: number, preview?: string) => void;
   readonly onOpenTurnChange?: OpenTurnChange;
+  readonly onOpenTurnFile?: OpenTurnChange;
   readonly scheduledOrigin?: ScheduledTaskOrigin;
   readonly workspacePath?: string;
   readonly onOpenWorkspaceFileLine?: (target: WorkspaceFileLine) => void;
@@ -76,7 +78,9 @@ export function TimelineItem({
     case "working":
       return <TimelineWorkingItem item={item} />;
     case "turn-changes":
-      return <TurnChangesCard turn={item.turn} onOpen={onOpenTurnChange} />;
+      return (
+        <TurnChangesCard turn={item.turn} onOpen={onOpenTurnChange} onOpenFile={onOpenTurnFile} />
+      );
     case "message":
       return (
         <TimelineMessage

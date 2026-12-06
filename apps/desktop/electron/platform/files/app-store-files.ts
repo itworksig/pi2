@@ -1,12 +1,14 @@
 import { execFile } from "node:child_process";
-import { open, readdir, readFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { mkdir, open, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { promisify } from "node:util";
 import ignore from "ignore";
 import type { WorkspaceFilePreview } from "../../../contracts/ipc";
 import { workspaceFileMediaMime } from "../../../contracts/workspace-file-preview";
 import { isolatedGitEnvironment } from "./git-environment";
-import { resolveExistingWorkspacePath } from "./workspace-paths";
+import { resolveExistingWorkspacePath, resolveWorkspacePath } from "./workspace-paths";
 
 const fileCache = new Map<string, { files: string[]; timestamp: number }>();
 const CACHE_TTL_MS = 30_000;
@@ -123,41 +125,105 @@ export async function serveWorkspaceMedia(
   } catch {
     return new Response("Not found", { status: 404 });
   }
-  const handle = await open(resolved, "r");
-  try {
-    const stats = await handle.stat();
-    if (!stats.isFile()) {
-      return new Response("Not found", { status: 404 });
-    }
-    const size = stats.size;
-    const baseHeaders = {
-      "content-type": mime,
-      "accept-ranges": "bytes",
-      "cache-control": "no-store",
-    };
-    const range = parseByteRange(rangeHeader, size);
-    const start = range ? range.start : 0;
-    const length = range ? range.end - range.start + 1 : size;
-    const buffer = Buffer.alloc(length);
-    const { bytesRead } = await handle.read(buffer, 0, length, start);
-    const body = buffer.subarray(0, bytesRead);
-    if (range) {
-      return new Response(body, {
-        status: 206,
-        headers: {
-          ...baseHeaders,
-          "content-range": `bytes ${start}-${start + bytesRead - 1}/${size}`,
-          "content-length": String(bytesRead),
-        },
-      });
-    }
-    return new Response(body, {
-      status: 200,
-      headers: { ...baseHeaders, "content-length": String(bytesRead) },
-    });
-  } finally {
-    await handle.close();
+  const stats = await stat(resolved).catch(() => undefined);
+  if (!stats?.isFile()) {
+    return new Response("Not found", { status: 404 });
   }
+  const size = stats.size;
+  const baseHeaders = {
+    "content-type": mime,
+    "accept-ranges": "bytes",
+    "cache-control": "no-store",
+  };
+  const range = parseByteRange(rangeHeader, size);
+  // Stream from disk so a large clip never lands in memory all at once.
+  const stream = createReadStream(resolved, range ? { start: range.start, end: range.end } : {});
+  const body = Readable.toWeb(stream) as ReadableStream<Uint8Array>;
+  if (range) {
+    return new Response(body, {
+      status: 206,
+      headers: {
+        ...baseHeaders,
+        "content-range": `bytes ${range.start}-${range.end}/${size}`,
+        "content-length": String(range.end - range.start + 1),
+      },
+    });
+  }
+  return new Response(body, {
+    status: 200,
+    headers: { ...baseHeaders, "content-length": String(size) },
+  });
+}
+
+/** An entry kind a context-menu action can create in the file tree. */
+export type WorkspaceEntryKind = "file" | "directory";
+
+const FORBIDDEN_ENTRY_NAMES = new Set(["", ".", ".."]);
+
+function assertEntryName(name: string): string {
+  const trimmed = name.trim();
+  if (
+    FORBIDDEN_ENTRY_NAMES.has(trimmed) ||
+    trimmed.includes("/") ||
+    trimmed.includes("\\") ||
+    trimmed.includes("\0")
+  ) {
+    throw new Error("Enter a single file or folder name");
+  }
+  return trimmed;
+}
+
+/** Renames a file or folder in place; refuses a name that already exists. */
+export async function renameWorkspaceEntry(
+  workspacePath: string,
+  filePath: string,
+  nextName: string,
+): Promise<void> {
+  const name = assertEntryName(nextName);
+  const source = await resolveExistingWorkspacePath(workspacePath, filePath);
+  const targetDir = path.dirname(source);
+  const target = path.join(targetDir, name);
+  if (target !== source && (await pathExists(target))) {
+    throw new Error(`"${name}" already exists`);
+  }
+  await rename(source, target);
+}
+
+/** Moves a file or folder to the OS trash (never an unrecoverable delete). */
+export async function resolveTrashableWorkspaceEntry(
+  workspacePath: string,
+  filePath: string,
+): Promise<string> {
+  return resolveExistingWorkspacePath(workspacePath, filePath);
+}
+
+/** Creates an empty file or a folder under an existing directory (root when blank). */
+export async function createWorkspaceEntry(
+  workspacePath: string,
+  parentPath: string,
+  name: string,
+  kind: WorkspaceEntryKind,
+): Promise<void> {
+  const entryName = assertEntryName(name);
+  const parent = parentPath
+    ? await resolveExistingWorkspacePath(workspacePath, parentPath)
+    : path.resolve(workspacePath);
+  if (!(await stat(parent).catch(() => undefined))?.isDirectory()) {
+    throw new Error("Choose a folder first");
+  }
+  const target = resolveWorkspacePath(workspacePath, path.join(parentPath, entryName));
+  if (await pathExists(target)) {
+    throw new Error(`"${entryName}" already exists`);
+  }
+  if (kind === "directory") {
+    await mkdir(target);
+  } else {
+    await writeFile(target, "");
+  }
+}
+
+async function pathExists(target: string): Promise<boolean> {
+  return Boolean(await stat(target).catch(() => undefined));
 }
 
 function rememberListedFiles(workspacePath: string, files: string[]): void {
