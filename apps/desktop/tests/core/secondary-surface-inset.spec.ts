@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { launchDesktop, makeUserDataDir, makeWorkspace } from "../helpers/electron-app";
+import {
+  launchDesktop,
+  makeUserDataDir,
+  makeWorkspace,
+  openCustomizeView,
+} from "../helpers/electron-app";
 
 interface ControlLayout {
   readonly top: number;
@@ -38,15 +43,27 @@ test("Back to app lines up with New thread below the window buttons", async ({},
     const newThread = await layoutOf(window, ".sidebar__new", "New thread");
     await window.screenshot({ path: testInfo.outputPath("threads.png") });
 
-    for (const view of ["Settings", "Skills", "Extensions"] as const) {
-      await window.getByRole("button", { name: view, exact: true }).click();
+    // Settings and the Skills/Extensions pages are separate surfaces; Skills and
+    // Extensions now live inside Settings, so reach them through its nav.
+    const views = [
+      {
+        name: "settings",
+        open: () => window.getByRole("button", { name: "Settings", exact: true }).click(),
+      },
+      { name: "skills", open: () => openCustomizeView(window, "skills") },
+      { name: "extensions", open: () => openCustomizeView(window, "extensions") },
+    ] as const;
+    for (const view of views) {
+      await view.open();
       const back = window.getByRole("button", { name: "Back to app", exact: true });
       await expect(back).toBeVisible();
-      await window.screenshot({ path: testInfo.outputPath(`${view.toLowerCase()}.png`) });
+      await window.screenshot({ path: testInfo.outputPath(`${view.name}.png`) });
       const backToApp = await layoutOf(window, ".secondary-surface__back", "Back to app");
-      expect.soft(backToApp.top, `${view} top`).toBeCloseTo(newThread.top, 0);
-      expect.soft(backToApp.height, `${view} height`).toBeCloseTo(newThread.height, 0);
-      expect.soft(backToApp.labelCenter, `${view} label`).toBeCloseTo(newThread.labelCenter, 0);
+      expect.soft(backToApp.top, `${view.name} top`).toBeCloseTo(newThread.top, 0);
+      expect.soft(backToApp.height, `${view.name} height`).toBeCloseTo(newThread.height, 0);
+      expect
+        .soft(backToApp.labelCenter, `${view.name} label`)
+        .toBeCloseTo(newThread.labelCenter, 0);
       await back.click();
       await expect(window.locator(".sidebar__new")).toBeVisible();
     }
