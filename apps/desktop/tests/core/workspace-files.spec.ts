@@ -7,6 +7,7 @@ import {
   selectSidePanel,
   makeUserDataDir,
   makeWorkspace,
+  TINY_PNG_BASE64,
 } from "../helpers/electron-app";
 
 async function expectConversationFileExplorerSplit(window: Page): Promise<void> {
@@ -130,6 +131,47 @@ test("Files explorer drops the previous workspace tree after a folder switch", a
     await expect(
       workbench.locator('.file-workbench__tree-row--file[data-file-path="alpha-only.md"]'),
     ).toHaveCount(0);
+  } finally {
+    await harness.close();
+  }
+});
+
+test("Files previews images and video instead of showing them as binary", async () => {
+  test.setTimeout(45_000);
+  const userDataDir = await makeUserDataDir();
+  const workspacePath = await makeWorkspace("media-preview-workspace");
+  await writeFile(join(workspacePath, "pic.png"), Buffer.from(TINY_PNG_BASE64, "base64"));
+  await writeFile(join(workspacePath, "clip.mp4"), Buffer.from([0, 0, 0, 24, 102, 116, 121, 112]));
+
+  const harness = await launchDesktop(userDataDir, {
+    initialWorkspaces: [workspacePath],
+    testMode: "background",
+  });
+  try {
+    const window = await harness.firstWindow();
+    await createNamedThread(window, "Media preview");
+    await selectSidePanel(window, "Files");
+
+    const tree = window.getByTestId("file-workbench-tree");
+    await tree.locator('.file-workbench__tree-row--file[data-file-path="pic.png"]').click();
+    const media = window.getByTestId("file-editor-media");
+    await expect(media).toHaveAttribute("data-media-kind", "image");
+    // The image streams over pi-gui-file:// and actually decodes.
+    await expect
+      .poll(() =>
+        media.locator("img").evaluate((element) => {
+          const image = element as HTMLImageElement;
+          return image.complete && image.naturalWidth > 0;
+        }),
+      )
+      .toBe(true);
+
+    await tree.locator('.file-workbench__tree-row--file[data-file-path="clip.mp4"]').click();
+    await expect(window.getByTestId("file-editor-media")).toHaveAttribute(
+      "data-media-kind",
+      "video",
+    );
+    await expect(window.getByTestId("file-editor-media").locator("video")).toHaveCount(1);
   } finally {
     await harness.close();
   }

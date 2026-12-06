@@ -26,6 +26,7 @@ import { pathToFileURL } from "node:url";
 import { augmentPosixPath } from "../scripts/augment-path.cjs";
 import { DesktopAppStore } from "./application/app-store";
 import { TOOL_IMAGE_SCHEME } from "../contracts/tool-output-images";
+import { WORKSPACE_FILE_SCHEME, parseWorkspaceFileUrl } from "../contracts/workspace-file-preview";
 import { WindowOwner } from "./windows/window-owner";
 import { PendingComposerDraftFlusher } from "./windows/pending-draft-flush";
 import { windowChromeArguments, windowChromeOptions } from "./windows/window-chrome";
@@ -49,7 +50,11 @@ import {
   type ScheduledTaskRuntimeBridge,
 } from "./scheduled-tasks/scheduled-task-runtime";
 import { getChangedFiles, getFileDiff, stageFile } from "./platform/files/app-store-diff";
-import { listWorkspaceFiles, readWorkspaceFile } from "./platform/files/app-store-files";
+import {
+  listWorkspaceFiles,
+  readWorkspaceFile,
+  serveWorkspaceMedia,
+} from "./platform/files/app-store-files";
 import { resolveExistingWorkspacePath } from "./platform/files/workspace-paths";
 import { MAIN_DEV_RELOAD_MARKER } from "./dev-reload-main-probe";
 import { NotificationManager } from "./platform/notification-manager";
@@ -94,6 +99,10 @@ protocol.registerSchemesAsPrivileged([
     privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
   },
   { scheme: TOOL_IMAGE_SCHEME, privileges: { standard: true, secure: true } },
+  {
+    scheme: WORKSPACE_FILE_SCHEME,
+    privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true },
+  },
 ]);
 
 const isDev = Boolean(process.env.ELECTRON_RENDERER_URL);
@@ -1072,6 +1081,14 @@ app
         generateThreadTitleOverride?.(workspace, options),
     });
     protocol.handle(TOOL_IMAGE_SCHEME, (request) => store.transcriptImageResponse(request.url));
+    protocol.handle(WORKSPACE_FILE_SCHEME, (request) => {
+      const parsed = parseWorkspaceFileUrl(request.url);
+      const workspacePath = parsed ? store.getWorkspacePath(parsed.workspaceId) : undefined;
+      if (!parsed || !workspacePath) {
+        return new Response("Not found", { status: 404 });
+      }
+      return serveWorkspaceMedia(workspacePath, parsed.path, request.headers.get("range"));
+    });
     windowOwner = new WindowOwner(store, {
       onActiveWindowChanged: (window) => {
         mainWindow = window;

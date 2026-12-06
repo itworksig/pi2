@@ -353,6 +353,25 @@
   font-size: 12px;
 }
 
+.file-editor__media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  padding: 16px;
+}
+
+.file-editor__media img,
+.file-editor__media video {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--radius-md);
+}
+
+.file-editor__media audio {
+  width: min(100%, 480px);
+}
+
 .file-explorer {
   display: flex;
   flex-direction: column;

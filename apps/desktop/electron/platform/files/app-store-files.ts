@@ -4,6 +4,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import ignore from "ignore";
 import type { WorkspaceFilePreview } from "../../../contracts/ipc";
+import { workspaceFileMediaMime } from "../../../contracts/workspace-file-preview";
 import { isolatedGitEnvironment } from "./git-environment";
 import { resolveExistingWorkspacePath } from "./workspace-paths";
 
@@ -72,6 +73,88 @@ export async function readWorkspaceFile(
       binary,
       sizeBytes: stats.size,
     };
+  } finally {
+    await handle.close();
+  }
+}
+
+/** Parse a single-range `bytes=` request against a known size. */
+function parseByteRange(
+  header: string | null,
+  size: number,
+): { readonly start: number; readonly end: number } | undefined {
+  if (!header) return undefined;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!match) return undefined;
+  const [, startText = "", endText = ""] = match;
+  if (startText === "" && endText === "") return undefined;
+  let start: number;
+  let end: number;
+  if (startText === "") {
+    start = Math.max(0, size - Number(endText));
+    end = size - 1;
+  } else {
+    start = Number(startText);
+    end = endText === "" ? size - 1 : Number(endText);
+  }
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= size) {
+    return undefined;
+  }
+  return { start, end: Math.min(end, size - 1) };
+}
+
+/**
+ * Streams a workspace media file for the file workbench: images, video and
+ * audio the text preview cannot show. Only media extensions are served, and
+ * byte ranges are honored so video can seek.
+ */
+export async function serveWorkspaceMedia(
+  workspacePath: string,
+  filePath: string,
+  rangeHeader: string | null,
+): Promise<Response> {
+  const mime = workspaceFileMediaMime(filePath);
+  if (!mime) {
+    return new Response("Not found", { status: 404 });
+  }
+  let resolved: string;
+  try {
+    resolved = await resolveExistingWorkspacePath(workspacePath, filePath);
+  } catch {
+    return new Response("Not found", { status: 404 });
+  }
+  const handle = await open(resolved, "r");
+  try {
+    const stats = await handle.stat();
+    if (!stats.isFile()) {
+      return new Response("Not found", { status: 404 });
+    }
+    const size = stats.size;
+    const baseHeaders = {
+      "content-type": mime,
+      "accept-ranges": "bytes",
+      "cache-control": "no-store",
+    };
+    const range = parseByteRange(rangeHeader, size);
+    const start = range ? range.start : 0;
+    const length = range ? range.end - range.start + 1 : size;
+    const buffer = Buffer.alloc(length);
+    const { bytesRead } = await handle.read(buffer, 0, length, start);
+    const body = buffer.subarray(0, bytesRead);
+    if (range) {
+      return new Response(body, {
+        status: 206,
+        headers: {
+          ...baseHeaders,
+          "content-range": `bytes ${start}-${start + bytesRead - 1}/${size}`,
+          "content-length": String(bytesRead),
+        },
+      });
+    }
+    return new Response(body, {
+      status: 200,
+      headers: { ...baseHeaders, "content-length": String(bytesRead) },
+    });
   } finally {
     await handle.close();
   }

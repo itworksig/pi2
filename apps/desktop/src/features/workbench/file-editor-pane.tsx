@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { WorkspaceRecord, WorktreeRecord } from "../../../contracts/desktop-state";
 import type { PiDesktopApi, WorkspaceFilePreview } from "../../../contracts/ipc";
+import {
+  workspaceFileMediaKind,
+  workspaceFileUrl,
+} from "../../../contracts/workspace-file-preview";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CloseIcon, CopyIcon, WorktreeIcon } from "../../ui/icons";
@@ -73,7 +77,8 @@ export function FileEditorPane({
 
   useEffect(() => {
     let cancelled = false;
-    if (!activePath) {
+    // Media files are streamed through the file protocol, not read as text.
+    if (!activePath || workspaceFileMediaKind(activePath)) {
       setPreview(null);
       setViewerError(null);
       setViewerLoading(false);
@@ -215,6 +220,7 @@ export function FileEditorPane({
           showSource,
           viewerError,
           viewerLoading,
+          workspaceId: workspace.id,
         })}
       </div>
     </section>
@@ -229,6 +235,7 @@ function renderEditorBody({
   showSource,
   viewerError,
   viewerLoading,
+  workspaceId,
 }: {
   readonly activePath: string | null;
   readonly lineMark: FileLineMark | null;
@@ -237,9 +244,14 @@ function renderEditorBody({
   readonly showSource: boolean;
   readonly viewerError: string | null;
   readonly viewerLoading: boolean;
+  readonly workspaceId: string;
 }): ReactNode {
   if (!activePath) {
     return <div className="diff-panel__empty">Select a file from the explorer.</div>;
+  }
+  const mediaKind = workspaceFileMediaKind(activePath);
+  if (mediaKind) {
+    return <WorkspaceMediaPreview kind={mediaKind} path={activePath} workspaceId={workspaceId} />;
   }
   if (viewerLoading) {
     return <div className="diff-panel__empty">Loading file...</div>;
@@ -266,6 +278,26 @@ function renderEditorBody({
         </div>
       ) : null}
     </>
+  );
+}
+
+/** Image, video or audio preview, streamed from main over the file protocol. */
+function WorkspaceMediaPreview({
+  kind,
+  workspaceId,
+  path,
+}: {
+  readonly kind: "image" | "video" | "audio";
+  readonly workspaceId: string;
+  readonly path: string;
+}) {
+  const src = workspaceFileUrl(workspaceId, path);
+  return (
+    <div className="file-editor__media" data-testid="file-editor-media" data-media-kind={kind}>
+      {kind === "image" ? <img src={src} alt={path} /> : null}
+      {kind === "video" ? <video controls src={src} /> : null}
+      {kind === "audio" ? <audio controls src={src} /> : null}
+    </div>
   );
 }
 
